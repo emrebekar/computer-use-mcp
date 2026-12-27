@@ -1,0 +1,111 @@
+# Antigravity Computer Use
+
+Cross-platform **Computer Use** plugin for **Google Antigravity** and **OpenCode** (plus any MCP-compatible host). Lets the AI agent view your primary display and control the mouse and keyboard — with a thin green on-screen indicator, Stop button, and live flowing action widget so you always know when your screen is being controlled.
+
+## Features
+
+- **Visible On-Screen Indicator & Live Action Widget:** Draws a thin green border around your screen, a floating top-center banner (`Antigravity is controlling your screen`) with a **Stop** button, and a compact click-through widget streaming each action in real time (localized automatically for English and Turkish).
+- **Instant User Control:**
+  - Click **Stop** on the banner (or tray menu on Windows) to halt the agent immediately.
+  - Move the mouse to the **top-left corner `(0, 0)`** as a hardware fail-safe.
+  - Once stopped, the agent cannot resume until you explicitly approve a native OS confirmation dialog.
+  - Auto-ends after 120 seconds of inactivity.
+- **Cross-Platform:** Works on **Windows**, **macOS**, and **Linux (X11)** using Node.js (`>= 18`) and prebuilt native bindings (`@nut-tree-fork/nut-js`).
+- **Layout-Safe Typing:** Uses clipboard paste by default (restoring your previous clipboard text) so non-US keyboard layouts, punctuation, and Unicode/emoji work reliably.
+
+## Installation
+
+### Google Antigravity
+
+Copy or clone this repository into your Antigravity plugins folder:
+
+- **Windows:** `%USERPROFILE%\.gemini\config\plugins\computer-use`
+- **macOS / Linux:** `~/.gemini/config/plugins/computer-use`
+
+Then enable **Computer Use** in Antigravity's **Plugins** panel (restart Antigravity if it does not appear immediately).
+
+### OpenCode
+
+Run the included setup script from the cloned repository to register the MCP server, `SKILL.md`, and safety rules in `~/.config/opencode/opencode.jsonc`:
+
+```bash
+node scripts/setup-opencode.mjs
+opencode mcp list
+```
+
+Flags: `--project` (write to `./opencode.json` in the current repo instead of global config), `--remove` (cleanly uninstall).
+
+Or add it manually to `opencode.jsonc`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "computer-use": {
+        "type": "local",
+        "command": ["node", "/absolute/path/to/antigravity-computeruse/server/launch.mjs"],
+        "environment": { "COMPUTER_USE_APP": "OpenCode" },
+        "timeout": { "startup": 120000 }
+      }
+    }
+  },
+  "instructions": ["/absolute/path/to/antigravity-computeruse/rules/AGENTS.md"],
+  "skills": ["/absolute/path/to/antigravity-computeruse/skills"]
+}
+```
+
+### Runtime Bootstrap
+
+On first launch, `server/launch.mjs` automatically installs runtime dependencies into a writable data directory (`PLUGIN_DATA` in Antigravity, or `~/.antigravity-computer-use` as fallback). Requires **Node.js 18+** and `npm` on `PATH`.
+
+## Platform Requirements & Permissions
+
+| OS | Screen & Input | On-Screen Indicator | Resume Dialog |
+| :--- | :--- | :--- | :--- |
+| **Windows 10/11** | Works out of the box | Built-in PowerShell + WinForms (frame, banner, tray icon) | Built-in WinForms dialog |
+| **macOS** | Grant **Screen Recording** and **Accessibility** in *System Settings → Privacy & Security* | Built-in Cocoa via `osascript` | Built-in `osascript` dialog |
+| **Linux (X11)** | X11 session required (Wayland blocks global capture/input) | `python3` + `tkinter` (`python3-tk`) + optional `notify-send` | `zenity` or `kdialog` |
+
+## MCP Tools
+
+- `screen_info` — Platform, logical screen size, screenshot coordinate space, and session state.
+- `screenshot` — Capture primary display as JPEG with cursor coordinates.
+- `click` — Single/double/triple click (`left`, `right`, `middle`) with optional modifiers.
+- `move_mouse` — Move cursor without clicking.
+- `drag` — Click-and-drag between two coordinates.
+- `scroll` — Scroll `up`, `down`, `left`, or `right`.
+- `type_text` — Layout-safe text entry (`paste` default, or `keys` for terminals/password fields).
+- `press_keys` — Keystrokes and shortcuts (`enter`, `ctrl+c`, `cmd+space`, `alt+tab`, etc.).
+- `cursor_position` — Current cursor coordinates in screenshot space.
+- `wait` — Pause `0.1–30` seconds and return a screenshot.
+- `end_session` — End the session and hide the on-screen indicator.
+- `request_resume` — Ask the user via native dialog to resume after a Stop.
+
+## Environment Variables
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `COMPUTER_USE_APP` | `Antigravity` | Host application name shown in the banner and dialogs (e.g. `OpenCode`). |
+| `COMPUTER_USE_LANG` | System locale (`en` / `tr`) | Override indicator/dialog language (`en` or `tr`). |
+| `COMPUTER_USE_MAX_WIDTH` | `1280` | Max screenshot width in pixels. |
+| `COMPUTER_USE_MAX_HEIGHT` | `800` | Max screenshot height in pixels. |
+| `COMPUTER_USE_IDLE_SECONDS` | `120` | Auto-hide indicator after this many idle seconds. |
+
+## Known Limitations
+
+- Captures and controls the **primary display** only.
+- On **Linux Wayland**, global screenshots and synthetic input are restricted by the compositor; use an X11 session for full support.
+- Clipboard-based typing restores plain text clipboard contents; non-text clipboard items (e.g., images) are not preserved during paste.
+
+## Development & Testing
+
+```bash
+cd server
+npm install
+npm test
+```
+
+## License
+
+MIT
