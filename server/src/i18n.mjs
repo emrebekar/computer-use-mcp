@@ -1,5 +1,5 @@
 // Minimal UI strings for the on-screen indicator, live action widget and dialogs.
-const APP = (process.env.COMPUTER_USE_APP || "Antigravity").trim() || "Antigravity";
+const APP = (process.env.COMPUTER_USE_APP || "AI Agent").trim() || "AI Agent";
 
 const STRINGS = {
   en: {

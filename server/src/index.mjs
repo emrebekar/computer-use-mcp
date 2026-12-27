@@ -1,4 +1,4 @@
-// Antigravity computer-use MCP server: screenshots, mouse and keyboard control of the
+// Cross-platform computer-use MCP server: screenshots, mouse and keyboard control of the
 // user's primary screen, with a visible on-screen indicator while the agent is in control.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";

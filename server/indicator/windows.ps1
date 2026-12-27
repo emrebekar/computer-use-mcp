@@ -1,12 +1,12 @@
-# Antigravity computer-use indicator for Windows.
+# Computer-use indicator for Windows.
 # Shows a thin green click-through frame around the primary screen, a small banner with a
 # Stop button, a click-through floating text widget streaming live actions, and a tray icon.
 # Reads "LOG <text>" lines from stdin; prints "STOP" to stdout when the user asks to stop.
 # Exits when stdin closes (the MCP server went away).
 param(
-  [string]$BannerText = "Antigravity is controlling your screen",
+  [string]$BannerText = "AI Agent is controlling your screen",
   [string]$StopLabel = "Stop",
-  [string]$NotifyTitle = "Antigravity computer use",
+  [string]$NotifyTitle = "Computer use",
   [string]$NotifyText = "The AI agent started controlling your screen."
 )
 $ErrorActionPreference = "Stop"

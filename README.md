@@ -1,10 +1,10 @@
-# Antigravity Computer Use
+# Computer Use MCP
 
-Cross-platform **Computer Use** plugin for **Google Antigravity** and **OpenCode** (plus any MCP-compatible host). Lets the AI agent view your primary display and control the mouse and keyboard — with a thin green on-screen indicator, Stop button, and live flowing action widget so you always know when your screen is being controlled.
+Cross-platform **Computer Use** MCP server and plugin for **Google Antigravity**, **OpenCode**, and any MCP-compatible host. Lets the AI agent view your primary display and control the mouse and keyboard — with a thin green on-screen indicator, Stop button, and live flowing action widget so you always know when your screen is being controlled.
 
 ## Features
 
-- **Visible On-Screen Indicator & Live Action Widget:** Draws a thin green border around your screen, a floating top-center banner (`Antigravity is controlling your screen`) with a **Stop** button, and a compact click-through widget streaming each action in real time (localized automatically for English and Turkish).
+- **Visible On-Screen Indicator & Live Action Widget:** Draws a thin green border around your screen, a floating top-center banner (`AI Agent / Antigravity / OpenCode is controlling your screen`) with a **Stop** button, and a compact click-through widget streaming each action in real time (localized automatically for English and Turkish).
 - **Instant User Control:**
   - Click **Stop** on the banner (or tray menu on Windows) to halt the agent immediately.
   - Move the mouse to the **top-left corner `(0, 0)`** as a hardware fail-safe.
@@ -17,7 +17,13 @@ Cross-platform **Computer Use** plugin for **Google Antigravity** and **OpenCode
 
 ### Google Antigravity
 
-Copy or clone this repository into your Antigravity plugins folder:
+Install directly from GitHub with the Antigravity CLI:
+
+```bash
+agy plugin install https://github.com/emrebekar/computer-use-mcp
+```
+
+Or copy/clone this repository into your Antigravity plugins folder:
 
 - **Windows:** `%USERPROFILE%\.gemini\config\plugins\computer-use`
 - **macOS / Linux:** `~/.gemini/config/plugins/computer-use`
@@ -44,20 +50,20 @@ Or add it manually to `opencode.jsonc`:
     "servers": {
       "computer-use": {
         "type": "local",
-        "command": ["node", "/absolute/path/to/antigravity-computeruse/server/launch.mjs"],
+        "command": ["node", "/absolute/path/to/computer-use-mcp/server/launch.mjs"],
         "environment": { "COMPUTER_USE_APP": "OpenCode" },
         "timeout": { "startup": 120000 }
       }
     }
   },
-  "instructions": ["/absolute/path/to/antigravity-computeruse/rules/AGENTS.md"],
-  "skills": ["/absolute/path/to/antigravity-computeruse/skills"]
+  "instructions": ["/absolute/path/to/computer-use-mcp/rules/AGENTS.md"],
+  "skills": ["/absolute/path/to/computer-use-mcp/skills"]
 }
 ```
 
 ### Runtime Bootstrap
 
-On first launch, `server/launch.mjs` automatically installs runtime dependencies into a writable data directory (`PLUGIN_DATA` in Antigravity, or `~/.antigravity-computer-use` as fallback). Requires **Node.js 18+** and `npm` on `PATH`.
+On first launch, `server/launch.mjs` automatically installs runtime dependencies into a writable data directory (`PLUGIN_DATA` in Antigravity, or `~/.computer-use-mcp` as fallback). Requires **Node.js 18+** and `npm` on `PATH`.
 
 ## Platform Requirements & Permissions
 
@@ -86,7 +92,7 @@ On first launch, `server/launch.mjs` automatically installs runtime dependencies
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `COMPUTER_USE_APP` | `Antigravity` | Host application name shown in the banner and dialogs (e.g. `OpenCode`). |
+| `COMPUTER_USE_APP` | `AI Agent` | Host application name shown in the banner and dialogs (set to `Antigravity` / `OpenCode` automatically by each config). |
 | `COMPUTER_USE_LANG` | System locale (`en` / `tr`) | Override indicator/dialog language (`en` or `tr`). |
 | `COMPUTER_USE_MAX_WIDTH` | `1280` | Max screenshot width in pixels. |
 | `COMPUTER_USE_MAX_HEIGHT` | `800` | Max screenshot height in pixels. |

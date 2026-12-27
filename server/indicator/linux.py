@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Antigravity computer-use indicator for Linux (X11, Tk).
+"""Computer-use indicator for Linux (X11, Tk).
 
 Usage: linux.py <banner> <stop_label> <notify_title> <notify_text>
 Shows a thin green border, a floating banner with a Stop button, and a compact
@@ -14,9 +14,9 @@ import sys
 import threading
 
 args = sys.argv[1:] + [""] * 4
-BANNER = args[0] or "Antigravity is controlling your screen"
+BANNER = args[0] or "AI Agent is controlling your screen"
 STOP_LABEL = args[1] or "Stop"
-NOTIFY_TITLE = args[2] or "Antigravity computer use"
+NOTIFY_TITLE = args[2] or "Computer use"
 NOTIFY_TEXT = args[3] or "The AI agent started controlling your screen."
 
 if shutil.which("notify-send"):

@@ -1,11 +1,11 @@
 {
-  "name": "antigravity-computer-use",
+  "name": "computer-use-mcp",
   "version": "0.1.0",
-  "description": "MCP server that lets an AI agent see and control the user's screen (screenshots, mouse, keyboard) with a visible on-screen indicator. Windows, macOS and Linux (X11).",
+  "description": "Cross-platform Computer Use MCP server (screenshots, mouse, keyboard) with a live green on-screen indicator, Stop button, and action widget. Windows, macOS and Linux (X11).",
   "type": "module",
   "main": "src/index.mjs",
   "bin": {
-    "antigravity-computer-use": "launch.mjs"
+    "computer-use-mcp": "launch.mjs"
   },
   "files": [
     "launch.mjs",
@@ -23,13 +23,14 @@
     "mcp",
     "computer-use",
     "antigravity",
+    "opencode",
     "automation",
     "screenshot"
   ],
-  "homepage": "https://github.com/emrebekar/antigravity-computeruse",
+  "homepage": "https://github.com/emrebekar/computer-use-mcp",
   "repository": {
     "type": "git",
-    "url": "https://github.com/emrebekar/antigravity-computeruse.git"
+    "url": "https://github.com/emrebekar/computer-use-mcp.git"
   },
   "license": "MIT",
   "dependencies": {

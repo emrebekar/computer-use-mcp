@@ -63,7 +63,7 @@ async function main() {
 
   const dataRoot = process.env.PLUGIN_DATA && !process.env.PLUGIN_DATA.includes("${")
     ? process.env.PLUGIN_DATA
-    : path.join(os.homedir(), ".antigravity-computer-use");
+    : path.join(os.homedir(), ".computer-use-mcp");
   const runtime = path.join(dataRoot, "runtime");
   fs.mkdirSync(runtime, { recursive: true });
 

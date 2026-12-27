@@ -1,4 +1,4 @@
-// Antigravity computer-use indicator for macOS (JavaScript for Automation).
+// Computer-use indicator for macOS (JavaScript for Automation).
 // Run: osascript -l JavaScript macos.js <banner> <stopLabel> <notifyTitle> <notifyText>
 // Shows a thin green click-through frame around the main screen, a floating non-activating
 // banner with a Stop button, and a click-through floating text widget streaming live actions.
@@ -59,9 +59,9 @@ ObjC.registerSubclass({
 });
 
 function run(argv) {
-  const banner = argv[0] || "Antigravity is controlling your screen";
+  const banner = argv[0] || "AI Agent is controlling your screen";
   const stopLabel = argv[1] || "Stop";
-  const notifyTitle = argv[2] || "Antigravity computer use";
+  const notifyTitle = argv[2] || "Computer use";
   const notifyText = argv[3] || "The AI agent started controlling your screen.";
 
   const app = $.NSApplication.sharedApplication;
