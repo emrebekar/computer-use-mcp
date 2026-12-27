@@ -2,6 +2,10 @@
 
 Cross-platform **Computer Use** MCP server and plugin for **Google Antigravity**, **OpenCode**, and any MCP-compatible host. Lets the AI agent view your primary display and control the mouse and keyboard — with a thin green on-screen indicator, Stop button, and live flowing action widget so you always know when your screen is being controlled.
 
+![Computer Use MCP live demo](assets/demo.gif)
+
+*(Full 1080p video: [assets/demo.mp4](assets/demo.mp4))*
+
 ## Features
 
 - **Visible On-Screen Indicator & Live Action Widget:** Draws a thin green border around your screen, a floating top-center banner (`AI Agent / Antigravity / OpenCode is controlling your screen`) with a **Stop** button, and a compact click-through widget streaming each action in real time (localized automatically for English and Turkish).

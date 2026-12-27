@@ -98,6 +98,7 @@ $bannerForm.TopMost = $true
 $font = New-Object System.Drawing.Font("Segoe UI", 9.5, [System.Drawing.FontStyle]::Bold)
 
 $label = New-Object System.Windows.Forms.Label
+$label.UseMnemonic = $false
 $label.Text = [char]0x25CF + "  " + $BannerText
 $label.ForeColor = $green
 $label.Font = $font
@@ -141,6 +142,7 @@ $hudForm.TopMost = $true
 
 $hudFont = New-Object System.Drawing.Font("Consolas", 8.5, [System.Drawing.FontStyle]::Regular)
 $hudLabel = New-Object System.Windows.Forms.Label
+$hudLabel.UseMnemonic = $false
 $hudLabel.ForeColor = [System.Drawing.Color]::FromArgb(255, 220, 252, 231)
 $hudLabel.Font = $hudFont
 $hudLabel.Location = New-Object System.Drawing.Point($hudPad, $hudPad)
