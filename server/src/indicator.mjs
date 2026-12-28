@@ -76,7 +76,16 @@ export class Indicator {
     const startedAt = Date.now();
     let child;
     try {
-      child = spawn(spec.cmd, spec.args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      child = spawn(spec.cmd, spec.args, {
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+        env: {
+          ...process.env,
+          CU_HUD_TITLE: t.hudTitle,
+          CU_FAILSAFE: t.failsafeHint,
+          CU_ACTIONS_UNIT: t.actionsUnit,
+        },
+      });
     } catch (e) {
       log("indicator spawn failed:", e.message);
       notify(t.notifyTitle, t.notifyStart);

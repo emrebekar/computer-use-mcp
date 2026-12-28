@@ -5,6 +5,9 @@ const STRINGS = {
   en: {
     banner: `${APP} is controlling your screen`,
     stop: "Stop",
+    hudTitle: "LIVE ACTIONS",
+    failsafeHint: "Corner (0,0) to stop",
+    actionsUnit: "actions",
     notifyTitle: `${APP} computer use`,
     notifyStart: "The AI agent started controlling your mouse, keyboard and screen. Press Stop or move the mouse to the top-left corner to stop it.",
     notifyStopped: "Computer use stopped. The agent can no longer control your screen until you allow it again.",
@@ -28,6 +31,9 @@ const STRINGS = {
   tr: {
     banner: `${APP} ekranınızı kontrol ediyor`,
     stop: "Durdur",
+    hudTitle: "CANLI İŞLEMLER",
+    failsafeHint: "Sol üst (0,0) = Durdur",
+    actionsUnit: "işlem",
     notifyTitle: `${APP} bilgisayar kullanımı`,
     notifyStart: "Yapay zeka ajanı farenizi, klavyenizi ve ekranınızı kontrol etmeye başladı. Durdurmak için Durdur'a basın veya fareyi sol üst köşeye götürün.",
     notifyStopped: "Bilgisayar kullanımı durduruldu. Siz tekrar izin verene kadar ajan ekranınızı kontrol edemez.",
