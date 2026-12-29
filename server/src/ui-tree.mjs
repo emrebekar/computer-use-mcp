@@ -11,6 +11,7 @@ const winWorkerScript = path.join(here, "..", "indicator", "ui-tree.ps1");
 const linuxWorkerScript = path.join(here, "..", "indicator", "ui-tree-linux.py");
 
 let worker = null;
+let workerReady = false;
 let workerBuf = "";
 const pending = [];
 
@@ -41,6 +42,7 @@ function ensureWorker() {
   if (!spec) return null;
   const child = spawn(spec.cmd, spec.args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
   worker = child;
+  workerReady = false;
   workerBuf = "";
 
   child.stdout.on("data", (chunk) => {
@@ -50,6 +52,7 @@ function ensureWorker() {
       const line = workerBuf.slice(0, nl).trim();
       workerBuf = workerBuf.slice(nl + 1);
       if (!line || !pending.length) continue;
+      workerReady = true;
       const job = pending.shift();
       clearTimeout(job.timer);
       try {
@@ -60,11 +63,11 @@ function ensureWorker() {
     }
   });
   child.on("error", (e) => {
-    if (worker === child) worker = null;
+    if (worker === child) { worker = null; workerReady = false; }
     failAllPending(e);
   });
   child.on("exit", (code) => {
-    if (worker === child) worker = null;
+    if (worker === child) { worker = null; workerReady = false; }
     failAllPending(new Error(`UI tree worker exited (code ${code})`));
   });
   return child;
@@ -76,11 +79,12 @@ function queryWorker(payload) {
     if (!child) {
       return resolve({ ok: false, error: "python3 not found for Linux AT-SPI2 UI tree." });
     }
+    const timeoutMs = workerReady ? 8000 : 20000;
     const timer = setTimeout(() => {
       const idx = pending.findIndex((p) => p.resolve === resolve);
       if (idx >= 0) pending.splice(idx, 1);
-      reject(new Error("UI tree query timed out after 8s."));
-    }, 8000);
+      reject(new Error(`UI tree query timed out after ${timeoutMs / 1000}s.`));
+    }, timeoutMs);
     pending.push({ resolve, reject, timer });
     child.stdin.write(JSON.stringify(payload) + "\n", "utf8");
   });

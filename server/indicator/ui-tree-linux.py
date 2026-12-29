@@ -8,17 +8,20 @@ Prefers GI Atspi (preinstalled on most GNOME/Ubuntu/Fedora desktops), falls back
 """
 import collections
 import json
+import os
 import sys
 
 BACKEND = None
 Atspi = None
+Gio = None
 pyatspi = None
 
 try:
     import gi
     gi.require_version("Atspi", "2.0")
-    from gi.repository import Atspi as _Atspi
+    from gi.repository import Atspi as _Atspi, Gio as _Gio
     Atspi = _Atspi
+    Gio = _Gio
     BACKEND = "gi"
 except Exception:
     try:
@@ -62,7 +65,28 @@ def clean(text, limit=64):
     return (s[: limit - 1] + "\u2026") if len(s) > limit else s
 
 
+def has_a11y_bus():
+    # Guard against libatspi calling GLib g_error() (SIGTRAP abort) when no a11y bus is running.
+    if os.environ.get("AT_SPI_BUS_ADDRESS"):
+        return True
+    if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+        return False
+    if Gio is None:
+        return True
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        res = bus.call_sync(
+            "org.a11y.Bus", "/org/a11y/bus", "org.a11y.Bus", "GetAddress",
+            None, None, Gio.DBusCallFlags.NONE, 1000, None,
+        )
+        return bool(res and res.unpack()[0])
+    except Exception:
+        return False
+
+
 def find_active_window_gi():
+    if not has_a11y_bus():
+        return None
     desktop = Atspi.get_desktop(0)
     if desktop is None:
         return None
@@ -149,6 +173,8 @@ def query_gi(sw, sh, screen_w, screen_h, flt, max_nodes, include_text):
 
 
 def query_pyatspi(sw, sh, screen_w, screen_h, flt, max_nodes, include_text):
+    if not has_a11y_bus():
+        return {"ok": False, "error": "AT-SPI2 accessibility bus is not running; use screenshot."}
     desktop = pyatspi.Registry.getDesktop(0)
     win = None
     for app in desktop:

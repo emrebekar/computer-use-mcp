@@ -25,11 +25,16 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb libxtst-dev libpng-dev python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 python3-tk
+          sudo apt-get install -y xvfb libxtst-dev libpng-dev libxinerama1 libxrandr2 libxfixes3 xclip python3-gi gir1.2-gtk-3.0 gir1.2-atspi-2.0 python3-tk
 
       - name: Install server dependencies
         working-directory: server
         run: npm ci
+
+      - name: Verify native imports (Linux Xvfb)
+        if: runner.os == 'Linux'
+        working-directory: server
+        run: xvfb-run -a -s "-screen 0 1280x800x24" node -e "import('@nut-tree-fork/nut-js').then(()=>import('sharp')).then(()=>console.log('LINUX_IMPORTS_OK'))"
 
       - name: Run test suite (Windows / macOS)
         if: runner.os != 'Linux'
