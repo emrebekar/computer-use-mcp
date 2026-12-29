@@ -1,14 +1,17 @@
 # Computer Use MCP
 
-Cross-platform **Computer Use** MCP server and plugin for **Google Antigravity**, **OpenCode**, and any MCP-compatible host. Lets the AI agent view your primary display and control the mouse and keyboard — with a thin green on-screen indicator, Stop button, and live flowing action widget so you always know when your screen is being controlled.
+[![npm version](https://img.shields.io/npm/v/@emrebekar/computer-use-mcp)](https://www.npmjs.com/package/@emrebekar/computer-use-mcp)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/emrebekar/computer-use-mcp/blob/main/LICENSE)
 
-![Computer Use MCP live demo](assets/demo.gif)
+Cross-platform **Computer Use** MCP server and plugin for **Claude Desktop**, **Claude Code**, **Cursor**, **Windsurf**, **VS Code**, **Google Antigravity**, **OpenCode**, and any MCP-compatible host. Lets the AI agent view your primary display and control the mouse and keyboard — with a thin green on-screen indicator, Stop button, and live flowing action widget so you always know when your screen is being controlled.
 
-*(Full 1080p video: [assets/demo.mp4](assets/demo.mp4))*
+![Computer Use MCP live demo](https://raw.githubusercontent.com/emrebekar/computer-use-mcp/main/assets/demo.gif)
+
+*(Full 1080p video: [assets/demo.mp4](https://github.com/emrebekar/computer-use-mcp/blob/main/assets/demo.mp4))*
 
 ## Features
 
-- **Visible On-Screen Indicator & Live Action Widget:** Draws a thin green border around your screen, a floating top-center banner (`AI Agent / Antigravity / OpenCode is controlling your screen`) with a **Stop** button, and a compact click-through widget streaming each action in real time (localized automatically for English and Turkish).
+- **Visible On-Screen Indicator & Live Action Widget:** Draws a thin green border around your screen, a floating top-center banner (`AI Agent / Claude / Cursor / Antigravity / OpenCode is controlling your screen`) with a **Stop** button, and a compact click-through widget streaming each action in real time (localized automatically for English and Turkish).
 - **Instant User Control:**
   - Click **Stop** on the banner (or tray menu on Windows) to halt the agent immediately.
   - Move the mouse to the **top-left corner `(0, 0)`** as a hardware fail-safe.
@@ -19,9 +22,94 @@ Cross-platform **Computer Use** MCP server and plugin for **Google Antigravity**
 
 ## Installation
 
+Requires **Node.js 18+**. Run directly via `npx` with no cloning required:
+
+```bash
+npx -y @emrebekar/computer-use-mcp
+```
+
+### Claude Code
+
+```bash
+claude mcp add computer-use -e COMPUTER_USE_APP="Claude Code" -- npx -y @emrebekar/computer-use-mcp
+```
+
+### Claude Desktop
+
+Add to your `claude_desktop_config.json` (macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`, Windows: `%APPDATA%\Claude\claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "computer-use": {
+      "command": "npx",
+      "args": ["-y", "@emrebekar/computer-use-mcp"],
+      "env": {
+        "COMPUTER_USE_APP": "Claude"
+      }
+    }
+  }
+}
+```
+
+### Cursor
+
+Add to `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project):
+
+```json
+{
+  "mcpServers": {
+    "computer-use": {
+      "command": "npx",
+      "args": ["-y", "@emrebekar/computer-use-mcp"],
+      "env": {
+        "COMPUTER_USE_APP": "Cursor"
+      }
+    }
+  }
+}
+```
+
+### Windsurf
+
+Add to `~/.codeium/windsurf/mcp_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "computer-use": {
+      "command": "npx",
+      "args": ["-y", "@emrebekar/computer-use-mcp"],
+      "env": {
+        "COMPUTER_USE_APP": "Windsurf"
+      }
+    }
+  }
+}
+```
+
+### VS Code (GitHub Copilot)
+
+Add to `.vscode/mcp.json` (or your user `mcp.json`):
+
+```json
+{
+  "servers": {
+    "computer-use": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@emrebekar/computer-use-mcp"],
+      "env": {
+        "COMPUTER_USE_APP": "VS Code"
+      }
+    }
+  }
+}
+```
+
 ### Google Antigravity
 
-Install directly from GitHub with the Antigravity CLI:
+Install as a full Antigravity plugin (includes MCP server, `SKILL.md`, and safety rules) directly from GitHub:
 
 ```bash
 agy plugin install https://github.com/emrebekar/computer-use-mcp
@@ -36,16 +124,7 @@ Then enable **Computer Use** in Antigravity's **Plugins** panel (restart Antigra
 
 ### OpenCode
 
-Run the included setup script from the cloned repository to register the MCP server, `SKILL.md`, and safety rules in `~/.config/opencode/opencode.jsonc`:
-
-```bash
-node scripts/setup-opencode.mjs
-opencode mcp list
-```
-
-Flags: `--project` (write to `./opencode.json` in the current repo instead of global config), `--remove` (cleanly uninstall).
-
-Or add it manually to `opencode.jsonc`:
+Quick install via `npx` in `~/.config/opencode/opencode.jsonc`:
 
 ```jsonc
 {
@@ -54,20 +133,27 @@ Or add it manually to `opencode.jsonc`:
     "servers": {
       "computer-use": {
         "type": "local",
-        "command": ["node", "/absolute/path/to/computer-use-mcp/server/launch.mjs"],
+        "command": ["npx", "-y", "@emrebekar/computer-use-mcp"],
         "environment": { "COMPUTER_USE_APP": "OpenCode" },
         "timeout": { "startup": 120000 }
       }
     }
-  },
-  "instructions": ["/absolute/path/to/computer-use-mcp/rules/AGENTS.md"],
-  "skills": ["/absolute/path/to/computer-use-mcp/skills"]
+  }
 }
 ```
 
+Or run the included setup script from a cloned repository to also register `SKILL.md` and safety rules:
+
+```bash
+node scripts/setup-opencode.mjs
+opencode mcp list
+```
+
+Flags: `--project` (write to `./opencode.json` in the current repo instead of global config), `--remove` (cleanly uninstall).
+
 ### Runtime Bootstrap
 
-On first launch, `server/launch.mjs` automatically installs runtime dependencies into a writable data directory (`PLUGIN_DATA` in Antigravity, or `~/.computer-use-mcp` as fallback). Requires **Node.js 18+** and `npm` on `PATH`.
+When installed via `npx` or `npm`, dependencies are resolved directly from npm's package tree. When installed as an Antigravity plugin from GitHub (which ships without `node_modules`), `server/launch.mjs` automatically installs runtime dependencies on first launch into a writable data directory (`PLUGIN_DATA`, or `~/.computer-use-mcp` as fallback). Requires **Node.js 18+** and `npm` on `PATH`.
 
 ## Platform Requirements & Permissions
 

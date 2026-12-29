@@ -1,5 +1,5 @@
 {
-  "name": "computer-use-mcp",
+  "name": "@emrebekar/computer-use-mcp",
   "version": "0.1.0",
   "description": "Cross-platform Computer Use MCP server (screenshots, mouse, keyboard) with a live green on-screen indicator, Stop button, and action widget. Windows, macOS and Linux (X11).",
   "type": "module",
@@ -12,25 +12,43 @@
     "src",
     "indicator"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "start": "node launch.mjs",
-    "test": "node --test test/"
+    "test": "node --test test/",
+    "prepack": "node -e \"import('node:fs').then(fs=>{for(const f of ['README.md','LICENSE'])if(fs.existsSync('../'+f))fs.copyFileSync('../'+f,f)})\"",
+    "postpack": "node -e \"import('node:fs').then(fs=>{for(const f of ['README.md','LICENSE'])fs.rmSync(f,{force:true})})\""
   },
   "engines": {
     "node": ">=18"
   },
+  "author": {
+    "name": "emrebekar",
+    "url": "https://github.com/emrebekar"
+  },
   "keywords": [
     "mcp",
+    "model-context-protocol",
     "computer-use",
+    "claude",
+    "cursor",
+    "windsurf",
     "antigravity",
     "opencode",
+    "desktop-automation",
     "automation",
     "screenshot"
   ],
   "homepage": "https://github.com/emrebekar/computer-use-mcp",
+  "bugs": {
+    "url": "https://github.com/emrebekar/computer-use-mcp/issues"
+  },
   "repository": {
     "type": "git",
-    "url": "https://github.com/emrebekar/computer-use-mcp.git"
+    "url": "git+https://github.com/emrebekar/computer-use-mcp.git",
+    "directory": "server"
   },
   "license": "MIT",
   "dependencies": {

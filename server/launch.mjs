@@ -9,14 +9,28 @@ import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const here = path.dirname(fileURLToPath(import.meta.url));
+const entryFile = fs.realpathSync(fileURLToPath(import.meta.url));
+const here = path.dirname(entryFile);
 const log = (...a) => console.error("[computer-use launcher]", ...a);
 
 function hasDeps(dir) {
   return fs.existsSync(path.join(dir, "node_modules", "@nut-tree-fork", "nut-js", "package.json")) &&
     fs.existsSync(path.join(dir, "node_modules", "@modelcontextprotocol", "sdk", "package.json"));
+}
+
+// Covers both local node_modules and hoisted npm/npx installs.
+function canResolveDeps() {
+  try {
+    const req = createRequire(entryFile);
+    req.resolve("@nut-tree-fork/nut-js/package.json");
+    req.resolve("@modelcontextprotocol/sdk/package.json");
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function runNpmCi(cwd) {
@@ -56,7 +70,7 @@ async function withLock(lockFile, fn) {
 }
 
 async function main() {
-  if (hasDeps(here)) {
+  if (canResolveDeps()) {
     await import(pathToFileURL(path.join(here, "src", "index.mjs")).href);
     return;
   }
