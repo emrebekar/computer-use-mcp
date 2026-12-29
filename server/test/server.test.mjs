@@ -14,6 +14,7 @@ test("MCP server starts, lists tools, and answers screen_info without starting a
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [path.join(here, "..", "launch.mjs")],
+    env: process.env,
     stderr: "pipe",
   });
   const client = new Client({ name: "unit-test", version: "0.0.0" });
@@ -35,13 +36,13 @@ test("MCP server starts, lists tools, and answers screen_info without starting a
     assert.match(info.content[0].text, /state: idle/);
 
     const tree1 = await client.callTool({ name: "ui_tree", arguments: { max_nodes: 20 } });
-    assert.ok(!tree1.isError);
+    assert.ok(!tree1.isError, tree1.content?.[0]?.text);
     assert.match(tree1.content[0].text, /Window:|UI tree/);
 
     const t0 = performance.now();
     const tree2 = await client.callTool({ name: "ui_tree", arguments: { max_nodes: 20 } });
     const warmMs = Math.round(performance.now() - t0);
-    assert.ok(!tree2.isError);
+    assert.ok(!tree2.isError, tree2.content?.[0]?.text);
     assert.match(tree2.content[0].text, /Window:|UI tree/);
     assert.ok(warmMs < 3000, `warm ui_tree too slow: ${warmMs}ms`);
   } finally {
@@ -73,6 +74,7 @@ test("launch.mjs works under hoisted npx/npm layout without local node_modules o
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [path.join(pkgDir, "launch.mjs")],
+      env: process.env,
       stderr: "pipe",
     });
     const client = new Client({ name: "hoist-test", version: "0.0.0" });

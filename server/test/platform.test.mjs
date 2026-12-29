@@ -121,6 +121,7 @@ test("batch validates malformed steps cleanly without crashing the server", asyn
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [path.join(serverDir, "launch.mjs")],
+    env: process.env,
     stderr: "pipe",
   });
   const client = new Client({ name: "platform-test", version: "0.0.0" });
