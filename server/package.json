@@ -17,7 +17,7 @@
   },
   "scripts": {
     "start": "node launch.mjs",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.mjs\"",
     "prepack": "node -e \"import('node:fs').then(fs=>{for(const f of ['README.md','LICENSE'])if(fs.existsSync('../'+f))fs.copyFileSync('../'+f,f)})\"",
     "postpack": "node -e \"import('node:fs').then(fs=>{for(const f of ['README.md','LICENSE'])fs.rmSync(f,{force:true})})\""
   },
