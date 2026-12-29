@@ -1,9 +1,10 @@
 # Computer Use MCP
 
 [![npm version](https://img.shields.io/npm/v/@emrebekar/computer-use-mcp)](https://www.npmjs.com/package/@emrebekar/computer-use-mcp)
+[![CI](https://github.com/emrebekar/computer-use-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/emrebekar/computer-use-mcp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/emrebekar/computer-use-mcp/blob/main/LICENSE)
 
-Cross-platform **Computer Use** MCP server and plugin for **Claude Desktop**, **Claude Code**, **Cursor**, **Windsurf**, **VS Code**, **Google Antigravity**, **OpenCode**, and any MCP-compatible host. Lets the AI agent view your primary display and control the mouse and keyboard — with a thin green on-screen indicator, Stop button, and live flowing action widget so you always know when your screen is being controlled.
+**Fast, low-token, cross-platform Computer Use MCP server and plugin** for **Claude Desktop**, **Claude Code**, **Cursor**, **Windsurf**, **VS Code**, **Google Antigravity**, **OpenCode**, and any MCP-compatible host. Combines warm OS accessibility inspection (`ui_tree`), single-turn batched actions (`batch`), and a native `sharp` capture pipeline with a colored live cursor, expanding click ripples, a glass action HUD in 16 OS languages, and an instant **Stop** button.
 
 ![Computer Use MCP live demo](https://raw.githubusercontent.com/emrebekar/computer-use-mcp/main/assets/demo.gif)
 
@@ -11,14 +12,30 @@ Cross-platform **Computer Use** MCP server and plugin for **Claude Desktop**, **
 
 ## Features
 
-- **Visible On-Screen Indicator & Live Action Widget:** Draws a thin green border around your screen, a floating top-center banner (`AI Agent / Claude / Cursor / Antigravity / OpenCode is controlling your screen`) with a **Stop** button, and a compact click-through widget streaming each action in real time (localized automatically for English and Turkish).
+- **Colored Live Cursor, Click Ripples & Glass Action HUD:** Tints the live cursor emerald green while in control (auto-restored on exit/Stop), renders smooth expanding/fading color-coded click ripples (`left` emerald, `right` amber `R`, `middle` sky `M`, staggered `2x`/`3x`), and displays a thin green frame, a top-center pill banner with a **Stop** button, and a drop-shadow glass HUD card (auto-localized to your OS language across 16 languages).
 - **Instant User Control:**
   - Click **Stop** on the banner (or tray menu on Windows) to halt the agent immediately.
   - Move the mouse to the **top-left corner `(0, 0)`** as a hardware fail-safe.
   - Once stopped, the agent cannot resume until you explicitly approve a native OS confirmation dialog.
   - Auto-ends after 120 seconds of inactivity.
-- **Cross-Platform:** Works on **Windows**, **macOS**, and **Linux (X11)** using Node.js (`>= 18`) and prebuilt native bindings (`@nut-tree-fork/nut-js`).
-- **Layout-Safe Typing:** Uses clipboard paste by default (restoring your previous clipboard text) so non-US keyboard layouts, punctuation, and Unicode/emoji work reliably.
+- **Fast & Low-Token Engine:** Native `sharp` image pipeline (~30 ms/frame), `batch` multi-step execution in a single turn, automatic unchanged-frame skipping (`0` vision tokens when idle), cropped `region` screenshots, `910×512` default tile-aligned sizing, and a warm **`ui_tree`** tool (Windows UI Automation, macOS Accessibility, Linux AT-SPI2) that returns exact `(x, y)` control coordinates in ~65–300 text tokens — eliminating pixel guessing and cutting token usage 3×–10×.
+- **Cross-Platform:** Works on **Windows**, **macOS**, and **Linux (X11)** using Node.js (`>= 18`) and prebuilt native bindings (`@nut-tree-fork/nut-js`, `sharp`).
+- **Layout-Safe Typing:** Uses clipboard paste by default (restoring your previous clipboard text, with automatic keystroke fallback if Linux clipboard utilities are absent) so non-US keyboard layouts, punctuation, and Unicode/emoji work reliably.
+
+## Speed & Token Benchmark
+
+Measured on Windows 11 (`1920×1080` @ 125% DPI) comparing classic pure-vision computer use (`1280×720` JPEG q80, 1 action per turn, pure-JS image resize) vs `v0.2.0` (`ui_tree` + `batch` + `sharp` + `910×512` q65 + `region` + diff-skip):
+
+| Metric | Classic pure-vision (`1280×720` q80) | `computer-use-mcp` v0.2.0 | Savings |
+| :--- | :---: | :---: | :---: |
+| **Resize + JPEG encode** | `199 ms` (JS `jimp`) | **`28–30 ms`** (native `sharp`) | **~6.6× faster** |
+| **Full screenshot** | `~260–320 ms` / `75 KB` | **`152 ms`** / **`33 KB`** | **~2× faster, −56% size** |
+| **Cropped `region` (`300×200`)** | Full screen only | **`61 ms`** / **`20 KB`** | **~4.5× faster, −73% size** |
+| **Unchanged screen (`wait`)** | Full screenshot resent | **Skipped (`0` vision tokens)** | **−100% vision tokens** |
+| **Locate control (`ui_tree`)** | Full screenshot (`1,105–1,229` tok) | **`46 ms`** (warm), **`~65–300` text tok** | **4×–18× fewer tokens** |
+| **Single frame (Claude)** | `1,229` tokens | **`622`** (`910×512`) / **`80`** (`region`) | **−49% / −93%** |
+| **Single frame (OpenAI / Codex)** | `1,105` tokens (6 tiles) | **`425`** (2 tiles) / **`255`** (1 tile) | **−62% / −77%** |
+| **5-step task (find→click→type→enter→verify)** | 5 LLM turns (`5,525–6,145` tok, ~14s) | **2 LLM turns (`~340–880` tok, ~5s)** | **~2.7× faster, ~7×–10× fewer tokens** |
 
 ## Installation
 
@@ -161,12 +178,14 @@ When installed via `npx` or `npm`, dependencies are resolved directly from npm's
 | :--- | :--- | :--- | :--- |
 | **Windows 10/11** | Works out of the box | Built-in PowerShell + WinForms (frame, banner, tray icon) | Built-in WinForms dialog |
 | **macOS** | Grant **Screen Recording** and **Accessibility** in *System Settings → Privacy & Security* | Built-in Cocoa via `osascript` | Built-in `osascript` dialog |
-| **Linux (X11)** | X11 session required (Wayland blocks global capture/input) | `python3` + `tkinter` (`python3-tk`) + optional `notify-send` | `zenity` or `kdialog` |
+| **Linux (X11)** | X11 session required (Wayland blocks global capture/input); optional `xclip`/`xsel` for paste | GTK3 + Cairo (`python3-gi` + `gir1.2-gtk-3.0`, per-pixel alpha) or `python3-tk` (`libXext` click-through) + AT-SPI2 `ui_tree` (`gir1.2-atspi-2.0`) | `zenity` or `kdialog` |
 
 ## MCP Tools
 
+- `ui_tree` — Fast, low-token interactive control list of the active window with exact `(x, y)` coordinates (Windows UIA, macOS AX, Linux AT-SPI2).
+- `batch` — Execute up to 20 GUI steps (`click`, `type_text`, `press_keys`, etc.) in a single turn with one final screenshot.
 - `screen_info` — Platform, logical screen size, screenshot coordinate space, and session state.
-- `screenshot` — Capture primary display as JPEG with cursor coordinates.
+- `screenshot` — Capture primary display (or optional `region` crop) as JPEG with cursor coordinates.
 - `click` — Single/double/triple click (`left`, `right`, `middle`) with optional modifiers.
 - `move_mouse` — Move cursor without clicking.
 - `drag` — Click-and-drag between two coordinates.
@@ -174,7 +193,7 @@ When installed via `npx` or `npm`, dependencies are resolved directly from npm's
 - `type_text` — Layout-safe text entry (`paste` default, or `keys` for terminals/password fields).
 - `press_keys` — Keystrokes and shortcuts (`enter`, `ctrl+c`, `cmd+space`, `alt+tab`, etc.).
 - `cursor_position` — Current cursor coordinates in screenshot space.
-- `wait` — Pause `0.1–30` seconds and return a screenshot.
+- `wait` — Pause `0.1–30` seconds and return a screenshot (skipped if unchanged).
 - `end_session` — End the session and hide the on-screen indicator.
 - `request_resume` — Ask the user via native dialog to resume after a Stop.
 
@@ -183,9 +202,10 @@ When installed via `npx` or `npm`, dependencies are resolved directly from npm's
 | Variable | Default | Description |
 | :--- | :--- | :--- |
 | `COMPUTER_USE_APP` | `AI Agent` | Host application name shown in the banner and dialogs (set to `Antigravity` / `OpenCode` automatically by each config). |
-| `COMPUTER_USE_LANG` | System locale (`en` / `tr`) | Override indicator/dialog language (`en` or `tr`). |
-| `COMPUTER_USE_MAX_WIDTH` | `1280` | Max screenshot width in pixels. |
-| `COMPUTER_USE_MAX_HEIGHT` | `800` | Max screenshot height in pixels. |
+| `COMPUTER_USE_LANG` | OS language (16 languages, fallback `en`) | Override indicator/dialog language (`en`, `tr`, `es`, `de`, `fr`, `pt`, `it`, `ru`, `ja`, `ko`, `zh`, `zh-tw`, `ar`, `nl`, `pl`, `uk`). |
+| `COMPUTER_USE_MAX_WIDTH` | `1024` | Max screenshot width in pixels. |
+| `COMPUTER_USE_MAX_HEIGHT` | `512` | Max screenshot height in pixels (fits 2x1 OpenAI 512px vision tiles cleanly). |
+| `COMPUTER_USE_JPEG_QUALITY` | `65` | Screenshot JPEG quality (`30–95`). |
 | `COMPUTER_USE_IDLE_SECONDS` | `120` | Auto-hide indicator after this many idle seconds. |
 
 ## Known Limitations

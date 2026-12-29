@@ -118,11 +118,23 @@ export class Indicator {
     });
   }
 
-  logAction(text) {
+  _send(line) {
     if (!this.child || !this.child.stdin || this.child.stdin.destroyed) return;
+    try { this.child.stdin.write(`${line}\n`, "utf8"); } catch {}
+  }
+
+  logAction(text) {
     const clean = String(text).replace(/[\r\n]+/g, " ").trim();
     if (!clean) return;
-    try { this.child.stdin.write(`LOG ${clean}\n`, "utf8"); } catch {}
+    this._send(`LOG ${clean}`);
+  }
+
+  showMove(fromX, fromY, toX, toY, screenW, screenH) {
+    this._send(`MOVE ${Math.round(fromX)} ${Math.round(fromY)} ${Math.round(toX)} ${Math.round(toY)} ${Math.round(screenW)} ${Math.round(screenH)}`);
+  }
+
+  showClick(x, y, button = "left", clicks = 1, screenW = 0, screenH = 0) {
+    this._send(`CLICK ${Math.round(x)} ${Math.round(y)} ${button} ${clicks} ${Math.round(screenW)} ${Math.round(screenH)}`);
   }
 
   hide() {

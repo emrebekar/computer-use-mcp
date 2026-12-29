@@ -1,46 +1,49 @@
 ---
 name: computer-use
-description: See and control the user's desktop screen (screenshots, mouse, keyboard, scrolling) across Windows, macOS, and Linux (X11) with a live on-screen indicator and Stop button. Use when the user asks you to interact with native desktop apps or UI elements outside the browser.
+description: See and control the user's desktop screen (UI tree inspection, batched actions, screenshots, mouse, keyboard, scrolling) across Windows, macOS, and Linux (X11) with a live on-screen indicator and Stop button. Use when the user asks you to interact with native desktop apps or UI elements outside the browser.
 ---
 
 # Computer Use
 
-Controls the user's primary display through the `computer-use` MCP server. While a session is active, a thin green frame, a top-center banner with a **Stop** button, and a compact floating action log widget inform the user what the agent is doing on their screen.
+Controls the user's primary display through the `computer-use` MCP server. While a session is active, a thin green frame, a top-center pill banner with a **Stop** button, a colored live cursor glow with expanding click ripples, and a compact floating action HUD inform the user what the agent is doing on their screen.
 
-## Workflow
+## Fast & Low-Token Workflow
 
-1. **Inspect first:** Call `screen_info` (to check OS, coordinate space, and any platform notes) or `screenshot` (which starts the session and shows the on-screen indicator).
-2. **Use screenshot coordinates:** Every `x, y` argument (`click`, `move_mouse`, `drag`, `scroll`) uses the pixel space of the returned screenshot (typically `1280x720` or scaled to fit `1280x800`), NOT raw physical monitor pixels.
-3. **Act and verify:** Actions return a fresh screenshot by default after a short settle delay. Pass `"screenshot": false` only when chaining a short, predictable sequence (e.g., `click` an input field -> `type_text`), then take a screenshot to verify the result.
-4. **End cleanly:** Call `end_session` as soon as the task no longer needs the screen so the green border, banner, and action widget disappear immediately. (The session also auto-ends after 120 seconds of inactivity.)
+1. **Inspect with `ui_tree` first:** Call `ui_tree` (with optional `filter`) to get exact `(x, y)` coordinates of buttons, tabs, menus, and inputs in ~250 text tokens — zero vision tokens and zero pixel-guessing. Fall back to `screenshot` only for visual/canvas UIs or when `ui_tree` does not list the control.
+2. **Batch predictable sequences:** Use `batch` to run multi-step chains (`click` -> `type_text` -> `press_keys`) in **one** MCP turn with a single final screenshot instead of separate round trips.
+3. **Zoom with `region` when verifying small UI:** Pass `region: { x, y, width, height }` to `screenshot` or `batch` for native-sharp cropped views at a fraction of the token cost. Always pass full-screen screenshot coordinates to click/drag tools.
+4. **Use screenshot coordinates:** Every `x, y` argument uses the coordinate space reported by `screen_info` / `ui_tree` / `screenshot` (default capped at `1024x512`), NOT raw physical monitor pixels. Post-action screenshots are automatically skipped when the screen did not visually change.
+5. **End cleanly:** Call `end_session` as soon as the task no longer needs the screen so the overlay disappears immediately. (Auto-ends after 120 seconds of inactivity.)
 
 ## Tool Reference
 
 | Tool | Purpose |
 | :--- | :--- |
-| `screen_info` | Check OS, screen size, screenshot coordinate space, and session state without showing the banner. |
-| `screenshot` | Capture the primary screen (JPEG) and report current cursor coordinates. |
-| `click` | Single, double, or triple click (`left`, `right`, `middle`) with optional modifier keys (`ctrl`, `shift`, `cmd+shift`). |
-| `move_mouse` | Hover or position the cursor without clicking. |
+| `ui_tree` | Fast, low-token list of interactive controls in the active window with exact `(x, y)` coords (Windows UIA, macOS AX, Linux AT-SPI2). |
+| `batch` | Execute up to 20 GUI steps (`click`, `move_mouse`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`) in one turn with one final screenshot. |
+| `screen_info` | Check OS, screen size, coordinate space, and session state without showing the banner. |
+| `screenshot` | Capture primary screen (or optional `region` crop) as JPEG with cursor coordinates. |
+| `click` | Single, double, or triple click (`left`, `right`, `middle`) with optional modifiers (`ctrl`, `shift`, `cmd+shift`). |
+| `move_mouse` | Move cursor without clicking. |
 | `drag` | Press at `(from_x, from_y)`, drag to `(to_x, to_y)`, release. |
 | `scroll` | Scroll `up`, `down`, `left`, or `right` at `(x, y)`. |
-| `type_text` | Enter text. Uses layout-safe clipboard paste by default (restores previous clipboard text). Use `method: "keys"` only for terminals or password inputs that reject paste. |
-| `press_keys` | Press a key or shortcut (`enter`, `esc`, `tab`, `ctrl+c`, `cmd+space`, `alt+tab`, `pagedown`). Use `cmd` on macOS and `ctrl` on Windows/Linux. |
+| `type_text` | Layout-safe clipboard paste by default (restores previous clipboard text). Use `method: "keys"` only if paste is blocked. |
+| `press_keys` | Press key or shortcut (`enter`, `esc`, `tab`, `ctrl+c`, `cmd+space`, `alt+tab`). Use `cmd` on macOS and `ctrl` on Windows/Linux. |
 | `cursor_position` | Return current cursor `(x, y)` in screenshot coordinates. |
-| `wait` | Wait `0.1–30` seconds for UI animations or page loads, then screenshot. |
+| `wait` | Wait `0.1–30` seconds, then screenshot (skipped if unchanged). |
 | `end_session` | Hide the on-screen indicator and end the active session. |
-| `request_resume` | Show a native OS confirmation dialog asking the user to allow resuming after they stopped the session. |
+| `request_resume` | Show a native OS confirmation dialog asking the user to allow resuming after Stop. |
 
 ## Stopping & Resuming
 
 The user can stop computer use at any moment by:
-- Clicking **Stop** (or **Durdur**) on the top banner, or
+- Clicking **Stop** on the top banner, or
 - Moving the mouse to the **top-left corner `(0, 0)`** (fail-safe).
 
 When stopped, all GUI tools return an error. Do **not** retry. Inform the user and wait until they ask you to continue in chat, then call `request_resume` with a short reason.
 
 ## Platform Notes
 
-- **Windows:** Works out of the box. Border, banner, tray icon, and balloon notification run via PowerShell + WinForms.
-- **macOS:** Requires **Screen Recording** and **Accessibility** permissions for the host app in *System Settings > Privacy & Security*. Border and banner run via Cocoa (`osascript -l JavaScript`).
-- **Linux:** Supports **X11** sessions (Wayland restricts global screenshots and synthetic input). Indicator uses `python3` + `tkinter` (`python3-tk`) with `notify-send` fallback; resume dialog uses `zenity` or `kdialog`.
+- **Windows:** Works out of the box (including warm UI Automation `ui_tree` and per-pixel alpha cursor glow, click ripples, and glass HUD).
+- **macOS:** Requires **Screen Recording** and **Accessibility** permissions for the host app in *System Settings > Privacy & Security*.
+- **Linux:** Supports **X11** sessions (Wayland restricts global screenshots and synthetic input). Uses GTK3 + Cairo (`python3-gi`) for per-pixel alpha cursor glow, click ripples, and glass HUD with click-through Tkinter fallback, plus warm AT-SPI2 (`gir1.2-atspi-2.0` / `python3-pyatspi`) for `ui_tree`. Resume dialog uses `zenity` or `kdialog`.

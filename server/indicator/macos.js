@@ -38,6 +38,7 @@ const HUD_MAX_LINES = 5;
 let actionCount = 0;
 let updateHud = () => {};
 let updateMeta = () => {};
+let handleFx = () => {};
 
 ObjC.registerSubclass({
   name: "AGIndicatorController",
@@ -70,6 +71,8 @@ ObjC.registerSubclass({
             hudEntries.push({ time: elapsedStr(), text: line.slice(4) });
             while (hudEntries.length > HUD_MAX_LINES) hudEntries.shift();
             changed = true;
+          } else if (line.startsWith("MOVE ") || line.startsWith("CLICK ")) {
+            handleFx(line);
           }
         }
         if (changed) {
@@ -191,11 +194,74 @@ function run(argv) {
     meta.stringValue = $(`${elapsedStr()}  \u00B7  ${actionCount} ${actionsUnit}`);
   };
 
-  // Compact click-through floating HUD card (bottom-right).
-  const hudW = 350, hudPad = 12, hudMargin = 14, hdrH = 24;
-  const hudWin = makeWindow(visible.origin.x + visible.size.width - hudW - hudMargin, visible.origin.y + hudMargin, hudW, 60, true, false);
-  styleCard(hudWin, hudBg, 10);
+  // Click-through expanding/fading circular ripple markers for CLICK events.
+  const fxWindows = [];
+  function showRipple(x, y, maxRadius, color, durationSec) {
+    const startR = 6;
+    const d = startR * 2;
+    const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
+      $.NSMakeRect(sx + x - startR, sy + sh - y - startR, d, d), 0, $.NSBackingStoreBuffered, false);
+    win.opaque = false;
+    win.hasShadow = false;
+    win.backgroundColor = $.NSColor.clearColor;
+    win.level = STATUS_LEVEL;
+    win.collectionBehavior = behavior;
+    win.ignoresMouseEvents = true;
+    win.releasedWhenClosed = false;
+    const v = win.contentView;
+    v.wantsLayer = true;
+    v.layer.cornerRadius = startR;
+    v.layer.borderWidth = 3;
+    v.layer.borderColor = color.CGColor;
+    v.layer.backgroundColor = color.colorWithAlphaComponent(0.18).CGColor;
+    win.orderFrontRegardless();
+    fxWindows.push({ win, x, y, startR, maxRadius, born: Date.now(), dur: durationSec * 1000 });
+  }
 
+  const amber = $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.961, 0.620, 0.043, 0.95);
+  const sky = $.NSColor.colorWithSRGBRedGreenBlueAlpha(0.220, 0.741, 0.973, 0.95);
+  handleFx = (line) => {
+    const p = line.trim().split(/\s+/);
+    if (p[0] === "CLICK" && p.length >= 5) {
+      const x = Number(p[1]), y = Number(p[2]), btn = p[3];
+      const clicks = Math.max(1, Number(p[4]) || 1);
+      const lw = Number(p[5]) || sw, lh = Number(p[6]) || sh;
+      const col = btn === "right" ? amber : btn === "middle" ? sky : green;
+      const mx = (x * sw) / lw, my = (y * sh) / lh;
+      for (let i = 0; i < clicks; i++) showRipple(mx, my, 36 + i * 8, col, 0.65);
+    }
+  };
+
+  ObjC.registerSubclass({
+    name: "AGFxAnimator",
+    methods: {
+      "step:": {
+        types: ["void", ["id"]],
+        implementation: function () {
+          const now = Date.now();
+          for (let i = fxWindows.length - 1; i >= 0; i--) {
+            const fx = fxWindows[i];
+            const t = (now - fx.born) / fx.dur;
+            if (t >= 1) {
+              fx.win.orderOut(null);
+              fxWindows.splice(i, 1);
+            } else {
+              const ease = 1 - Math.pow(1 - t, 3);
+              const r = fx.startR + (fx.maxRadius - fx.startR) * ease;
+              const d = r * 2;
+              fx.win.setFrameDisplay($.NSMakeRect(sx + fx.x - r, sy + sh - fx.y - r, d, d), true);
+              fx.win.contentView.layer.cornerRadius = r;
+              fx.win.alphaValue = Math.pow(1 - t, 1.4);
+            }
+          }
+        },
+      },
+    },
+  });
+  const fxAnim = $.AGFxAnimator.alloc.init();
+  $.NSTimer.scheduledTimerWithTimeIntervalTargetSelectorUserInfoRepeats(0.03, fxAnim, "step:", null, true);
+
+  // Compact click-through floating HUD card (bottom-right).
   const hudHdr = $.NSTextField.labelWithString($(hudTitleText));
   hudHdr.textColor = greenSoft;
   hudHdr.font = $.NSFont.systemFontOfSizeWeight(10, $.NSFontWeightBold);
@@ -205,6 +271,11 @@ function run(argv) {
   hudHint.textColor = textDim;
   hudHint.font = $.NSFont.systemFontOfSizeWeight(10, $.NSFontWeightRegular);
   hudHint.sizeToFit();
+
+  const hudW = Math.max(350, Math.ceil(hudHdr.frame.size.width + hudHint.frame.size.width + 44));
+  const hudPad = 12, hudMargin = 14, hdrH = 24;
+  const hudWin = makeWindow(visible.origin.x + visible.size.width - hudW - hudMargin, visible.origin.y + hudMargin, hudW, 60, true, false);
+  styleCard(hudWin, hudBg, 10);
 
   const hudField = $.NSTextField.wrappingLabelWithString($(""));
   hudField.textColor = textBright;

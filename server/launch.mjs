@@ -18,7 +18,8 @@ const log = (...a) => console.error("[computer-use launcher]", ...a);
 
 function hasDeps(dir) {
   return fs.existsSync(path.join(dir, "node_modules", "@nut-tree-fork", "nut-js", "package.json")) &&
-    fs.existsSync(path.join(dir, "node_modules", "@modelcontextprotocol", "sdk", "package.json"));
+    fs.existsSync(path.join(dir, "node_modules", "@modelcontextprotocol", "sdk", "package.json")) &&
+    fs.existsSync(path.join(dir, "node_modules", "sharp", "package.json"));
 }
 
 // Covers both local node_modules and hoisted npm/npx installs.
@@ -27,6 +28,7 @@ function canResolveDeps() {
     const req = createRequire(entryFile);
     req.resolve("@nut-tree-fork/nut-js/package.json");
     req.resolve("@modelcontextprotocol/sdk/package.json");
+    req.resolve("sharp");
     return true;
   } catch {
     return false;
