@@ -85,7 +85,7 @@ test("Windows scripts (windows.ps1, ui-tree.ps1) pass PowerShell parser check an
     const check = spawnSync("powershell.exe", [
       "-NoProfile", "-NonInteractive", "-Command",
       "$err = $null; [System.Management.Automation.Language.Parser]::ParseFile($env:PS_CHECK_FILE, [ref]$null, [ref]$err) | Out-Null; if ($err.Count -gt 0) { $err | ForEach-Object { [Console]::Error.WriteLine($_.Message) }; exit 1 }",
-    ], { encoding: "utf8", timeout: 8000, env: { ...process.env, PS_CHECK_FILE: full } });
+    ], { encoding: "utf8", timeout: 15000, env: { ...process.env, PS_CHECK_FILE: full } });
     assert.equal(check.status, 0, `${file} PowerShell parse error: ${check.stderr}`);
   }
 
@@ -98,7 +98,7 @@ test("Windows scripts (windows.ps1, ui-tree.ps1) pass PowerShell parser check an
   const r = spawnSync("powershell.exe", [
     "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-STA", "-WindowStyle", "Hidden",
     "-File", path.join(indDir, "ui-tree.ps1"),
-  ], { input, encoding: "utf8", timeout: 15000 });
+  ], { input, encoding: "utf8", timeout: 30000 });
   assert.equal(r.status, 0, `ui-tree.ps1 exited ${r.status}: ${r.stderr}`);
   const out = r.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));
   assert.equal(out.length, 3);

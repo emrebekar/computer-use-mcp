@@ -71,9 +71,24 @@ async function withLock(lockFile, fn) {
   try { return await fn(); } finally { try { fs.unlinkSync(lockFile); } catch {} }
 }
 
+function entryTarget(baseDir) {
+  const args = process.argv.slice(2);
+  if (args.length === 0) return path.join(baseDir, "src", "index.mjs");
+  if (args[0] === "--daemon") return path.join(baseDir, "src", "daemon.mjs");
+  return path.join(baseDir, "src", "cli.mjs");
+}
+
+async function runTarget(baseDir) {
+  const target = entryTarget(baseDir);
+  const mod = await import(pathToFileURL(target).href);
+  if (target.endsWith("cli.mjs") && typeof mod.runCli === "function") {
+    await mod.runCli(process.argv.slice(2));
+  }
+}
+
 async function main() {
   if (canResolveDeps()) {
-    await import(pathToFileURL(path.join(here, "src", "index.mjs")).href);
+    await runTarget(here);
     return;
   }
 
@@ -101,13 +116,14 @@ async function main() {
     }
 
     // Always refresh the code so plugin updates take effect.
+    fs.copyFileSync(path.join(here, "launch.mjs"), path.join(runtime, "launch.mjs"));
     for (const dir of ["src", "indicator"]) {
       fs.rmSync(path.join(runtime, dir), { recursive: true, force: true });
       fs.cpSync(path.join(here, dir), path.join(runtime, dir), { recursive: true });
     }
   });
 
-  await import(pathToFileURL(path.join(runtime, "src", "index.mjs")).href);
+  await runTarget(runtime);
 }
 
 main().catch((e) => {

@@ -39,10 +39,30 @@ Measured on Windows 11 (`1920×1080` @ 125% DPI) comparing classic pure-vision c
 
 ## Installation
 
-Requires **Node.js 18+**. Run directly via `npx` with no cloning required:
+Requires **Node.js 18+**. Run as an **MCP server** (no arguments) or directly as a **CLI** (with subcommands, zero MCP config):
 
 ```bash
-npx -y @emrebekar/computer-use-mcp
+npx -y @emrebekar/computer-use-mcp              # MCP stdio server
+npx -y @emrebekar/computer-use-mcp --help       # CLI mode
+```
+
+### CLI & Skill Mode (Zero MCP Config, Zero Schema Tokens)
+
+Install globally (or invoke via `npx -y @emrebekar/computer-use-mcp`) and optionally install the agent skill for Claude Code, Codex, Cursor, Windsurf, or Antigravity:
+
+```bash
+npm install -g @emrebekar/computer-use-mcp
+npx skills add emrebekar/computer-use-mcp
+```
+
+The first CLI command automatically starts a secure localhost-only warm daemon (Bearer token authenticated, auto-exits when idle) so subsequent commands run in ~40–60 ms while keeping the colored cursor, Stop button, and warm `ui_tree` worker alive:
+
+```bash
+computer-use screen-info
+computer-use ui-tree --filter "Save"
+computer-use batch '[{"type":"click","x":420,"y":260},{"type":"type_text","text":"hello"},{"type":"press_keys","keys":"enter"}]'
+computer-use screenshot out.jpg --region 100,80,400,300
+computer-use end
 ```
 
 ### Claude Code
@@ -207,6 +227,8 @@ When installed via `npx` or `npm`, dependencies are resolved directly from npm's
 | `COMPUTER_USE_MAX_HEIGHT` | `512` | Max screenshot height in pixels (fits 2x1 OpenAI 512px vision tiles cleanly). |
 | `COMPUTER_USE_JPEG_QUALITY` | `65` | Screenshot JPEG quality (`30–95`). |
 | `COMPUTER_USE_IDLE_SECONDS` | `120` | Auto-hide indicator after this many idle seconds. |
+| `COMPUTER_USE_DAEMON_IDLE_SECONDS` | `180` | Auto-exit background CLI daemon after this many idle seconds. |
+| `COMPUTER_USE_DAEMON_FILE` | `~/.computer-use-mcp/daemon.json` | Override path of the CLI daemon state file (`0600`). |
 
 ## Known Limitations
 

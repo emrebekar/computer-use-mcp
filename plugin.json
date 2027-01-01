@@ -1,7 +1,7 @@
 {
   "name": "computer-use",
   "displayName": "Computer Use",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Fast, low-token cross-platform desktop control for Antigravity (UI tree + batch + native Sharp), with colored cursor, expanding click ripples, glass HUD, 16 OS languages, and instant Stop.",
   "author": {
     "name": "emrebekar",

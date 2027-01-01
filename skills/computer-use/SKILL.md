@@ -34,6 +34,21 @@ Controls the user's primary display through the `computer-use` MCP server. While
 | `end_session` | Hide the on-screen indicator and end the active session. |
 | `request_resume` | Show a native OS confirmation dialog asking the user to allow resuming after Stop. |
 
+## CLI Mode (Zero MCP Config / Zero Schema Tokens)
+
+When MCP tools are not configured (e.g. Claude Code, Codex CLI, shell agents, or `npx skills add emrebekar/computer-use-mcp`), invoke the exact same engine via the CLI (`computer-use` when installed globally, or `npx -y @emrebekar/computer-use-mcp`). The first CLI command auto-starts a warm loopback daemon (~40–60 ms on subsequent commands, auto-exits when idle):
+
+```bash
+computer-use screen-info
+computer-use ui-tree --filter "Save"
+computer-use batch '[{"type":"click","x":420,"y":260},{"type":"type_text","text":"hello"},{"type":"press_keys","keys":"enter"}]'
+computer-use screenshot out.jpg --region 100,80,400,300
+computer-use end
+computer-use resume "Continuing requested task"
+```
+
+All safety rules (colored cursor, Stop button, `(0, 0)` corner fail-safe, `end` when done, `resume` only after user confirmation) apply identically in CLI mode.
+
 ## Stopping & Resuming
 
 The user can stop computer use at any moment by:
