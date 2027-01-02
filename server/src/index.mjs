@@ -44,19 +44,43 @@ const server = new McpServer({ name: "computer-use", version: pkg.version });
 
 server.registerTool("ui_tree", {
   title: "UI tree",
-  description: "Active window controls with exact (x,y) coords (~250 text tokens). Prefer over screenshot.",
+  description: "Active window controls with exact (x,y) coords (~250 text tokens). Use scope='page' for browser web content only.",
   inputSchema: {
     filter: z.string().max(100).optional(),
     max_nodes: z.number().int().min(1).max(150).optional(),
     include_text: z.boolean().optional(),
+    scope: z.enum(["all", "page"]).optional(),
   },
 }, handlers.ui_tree);
 
+server.registerTool("windows", {
+  title: "Windows",
+  description: "List visible desktop windows (default action='list') or focus/restore a window by title/app (screenshot defaults to false).",
+  inputSchema: {
+    action: z.enum(["list", "focus"]).optional(),
+    title: z.string().min(1).max(200).optional(),
+    screenshot: screenshotArg,
+  },
+}, handlers.windows);
+
+server.registerTool("browser", {
+  title: "Browser (CDP)",
+  description: "Control open Chrome/Edge via local CDP (--remote-debugging-port): tabs, switch, new_tab, navigate, or Shadow-DOM dom (navigate/dom require Node 22+; dom returns CSS viewport coords, use ui_tree for OS clicks).",
+  inputSchema: {
+    action: z.enum(["tabs", "switch", "navigate", "new_tab", "dom"]).optional(),
+    tab: z.union([z.number().int().nonnegative(), z.string().min(1).max(200)]).optional(),
+    url: z.string().min(1).max(2000).optional(),
+    filter: z.string().max(100).optional(),
+    max_nodes: z.number().int().min(1).max(150).optional(),
+  },
+}, handlers.browser);
+
 server.registerTool("batch", {
   title: "Batch actions",
-  description: "Run 1-20 steps (click/move_mouse/drag/scroll/type_text/press_keys/wait) in one turn with one final screenshot.",
+  description: "Run 1-20 steps (click/move_mouse/drag/scroll/type_text/press_keys/wait) in one turn with optional window focus lock and one final screenshot.",
   inputSchema: {
     actions: z.array(batchStepSchema).min(1).max(20),
+    window: z.string().min(1).max(200).optional(),
     screenshot: screenshotArg,
     region: regionArg,
   },

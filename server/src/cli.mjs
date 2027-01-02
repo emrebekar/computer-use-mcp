@@ -20,8 +20,12 @@ Run with no arguments to start the MCP stdio server.
 Run with a subcommand to control the desktop from the terminal (auto-starts a warm local daemon):
 
   screen-info                         Show platform, screen/coord size, and session state
-  ui-tree [--filter S] [--max N] [--text]
+  windows                             List visible desktop windows and active window
+  focus <title> [--shot] [--out f]    Focus a window by title/app name (restores if minimized)
+  ui-tree [--filter S] [--max N] [--text] [--scope all|page]
                                       List active window controls with exact (x,y) coords
+  browser <tabs|switch|navigate|new-tab|dom> [arg] [--tab T] [--filter S] [--max N]
+                                      Control Chrome/Edge over local CDP (--remote-debugging-port)
   screenshot [out.jpg] [--region x,y,w,h] [--out file.jpg]
                                       Capture screen or cropped region to a JPEG file
   click <x> <y> [--button left|right|middle] [--clicks 1..3] [--mod ctrl] [--no-shot] [--out file.jpg]
@@ -32,7 +36,7 @@ Run with a subcommand to control the desktop from the terminal (auto-starts a wa
   keys <combo> [--repeat N] [--no-shot] [--out file.jpg]
   cursor                              Print current cursor (x,y)
   wait <seconds> [--no-shot] [--out file.jpg]
-  batch <json-array | -> [--no-shot] [--region x,y,w,h] [--out file.jpg]
+  batch <json-array | -> [--window T] [--no-shot] [--region x,y,w,h] [--out file.jpg]
   end                                 Hide overlay, restore cursor, and end active session
   resume <reason>                     Ask user via native OS dialog to resume after Stop
   daemon-stop                         Stop the background CLI daemon immediately
@@ -114,11 +118,16 @@ async function withStartLock(fn) {
 
 async function ensureDaemon() {
   const existing = readState();
-  if (await isAlive(existing)) return existing;
+  if (existing && existing.version === pkg.version && await isAlive(existing)) return existing;
 
   return withStartLock(async () => {
     const recheck = readState();
-    if (await isAlive(recheck)) return recheck;
+    if (recheck && await isAlive(recheck)) {
+      if (recheck.version === pkg.version) return recheck;
+      // Recycle older daemon after package upgrade so newly added tools are available.
+      try { await requestDaemon(recheck, "POST", "/shutdown", null, 3_000); } catch {}
+      await sleep(150);
+    }
 
     const child = spawn(process.execPath, [daemonScript], {
       detached: true,
@@ -128,11 +137,11 @@ async function ensureDaemon() {
     });
     child.unref();
 
-    const deadline = Date.now() + 12_000;
+    const deadline = Date.now() + 20_000;
     while (Date.now() < deadline) {
       await sleep(100);
       const s = readState();
-      if (s && (!recheck || s.token !== recheck.token || s.pid !== recheck.pid) && await isAlive(s)) {
+      if (s && s.version === pkg.version && (!recheck || s.token !== recheck.token || s.pid !== recheck.pid) && await isAlive(s)) {
         return s;
       }
     }
@@ -140,8 +149,8 @@ async function ensureDaemon() {
   });
 }
 
-const BOOL_FLAGS = new Set(["no-shot", "text", "keys", "json", "help", "version", "base64"]);
-const VALUE_FLAGS = new Set(["filter", "max", "region", "button", "clicks", "mod", "out", "repeat"]);
+const BOOL_FLAGS = new Set(["no-shot", "shot", "text", "keys", "json", "help", "version", "base64"]);
+const VALUE_FLAGS = new Set(["filter", "max", "region", "button", "clicks", "mod", "out", "repeat", "scope", "window", "tab"]);
 
 export function parseFlags(argv) {
   const pos = [];
@@ -157,7 +166,9 @@ export function parseFlags(argv) {
         flags[key] = true;
       } else if (VALUE_FLAGS.has(key)) {
         if (eq > 0) {
-          flags[key] = a.slice(eq + 1);
+          const val = a.slice(eq + 1);
+          if (val === "") throw new Error(`Flag --${key} requires a non-empty value.`);
+          flags[key] = val;
         } else {
           if (i + 1 >= argv.length) throw new Error(`Flag --${key} requires a value.`);
           flags[key] = argv[++i];
@@ -209,16 +220,54 @@ async function buildCall(cmd, pos, flags) {
     case "screen-info":
     case "info":
       return { tool: "screen_info", args: {} };
+    case "windows":
+    case "list-windows":
+      return { tool: "windows", args: { action: "list" } };
+    case "focus":
+    case "focus-window": {
+      const wantShot = !noShot && (flags.shot === true || Boolean(flags.out));
+      return {
+        tool: "windows",
+        args: { action: "focus", title: pos.join(" "), ...(wantShot ? { screenshot: true } : {}) },
+        outFile: flags.out,
+      };
+    }
     case "ui-tree":
     case "tree":
       return {
         tool: "ui_tree",
         args: {
-          ...(flags.filter ? { filter: String(flags.filter) } : {}),
-          ...(flags.max ? { max_nodes: num(flags.max, "--max") } : {}),
+          ...(flags.filter !== undefined ? { filter: String(flags.filter) } : {}),
+          ...(flags.max !== undefined ? { max_nodes: num(flags.max, "--max") } : {}),
           ...(flags.text ? { include_text: true } : {}),
+          ...(flags.scope !== undefined ? { scope: String(flags.scope) } : {}),
         },
       };
+    case "browser":
+    case "cdp": {
+      const rawSub = pos[0] || "tabs";
+      const sub = rawSub === "new-tab" ? "new_tab" : rawSub;
+      const arg = pos.slice(1).join(" ");
+      const tabVal = flags.tab !== undefined ? flags.tab : (sub === "switch" ? arg : undefined);
+      const urlVal = (sub === "navigate" || sub === "new_tab") ? arg : undefined;
+      let parsedTab;
+      if (tabVal !== undefined && String(tabVal).trim() !== "") {
+        const s = String(tabVal).trim();
+        const n = Number(s);
+        parsedTab = /^\d+$/.test(s) && Number.isSafeInteger(n) ? n : s;
+      }
+      return {
+        tool: "browser",
+        args: {
+          action: sub,
+          ...(parsedTab !== undefined ? { tab: parsedTab } : {}),
+          ...(urlVal ? { url: urlVal } : {}),
+          ...(flags.filter !== undefined ? { filter: String(flags.filter) } : {}),
+          ...(flags.max !== undefined ? { max_nodes: num(flags.max, "--max") } : {}),
+          ...(process.env.COMPUTER_USE_CDP_URL ? { cdp_url: process.env.COMPUTER_USE_CDP_URL } : {}),
+        },
+      };
+    }
     case "screenshot":
     case "shot":
       return { tool: "screenshot", args: region ? { region } : {}, outFile: pos[0] || flags.out };
@@ -306,7 +355,12 @@ async function buildCall(cmd, pos, flags) {
         : 0;
       return {
         tool: "batch",
-        args: { actions, ...shotOpt, ...(region ? { region } : {}) },
+        args: {
+          actions,
+          ...(flags.window ? { window: String(flags.window) } : {}),
+          ...shotOpt,
+          ...(region ? { region } : {}),
+        },
         outFile: flags.out,
         timeoutMs: Math.max(60_000, Math.ceil(waitMs) + 30_000),
       };
@@ -323,7 +377,9 @@ async function buildCall(cmd, pos, flags) {
 }
 
 export async function runCli(argv = process.argv.slice(2)) {
-  const wantsJson = argv.includes("--json");
+  const sep = argv.indexOf("--");
+  const flagSlice = sep >= 0 ? argv.slice(0, sep) : argv;
+  const wantsJson = flagSlice.includes("--json");
   try {
     const { pos, flags } = parseFlags(argv);
     if (flags.version) {

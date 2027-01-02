@@ -6,7 +6,10 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { handlers, cleanup, IDLE_MS } from "./core.mjs";
+
+const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json"), "utf8"));
 
 const STATE_FILE = process.env.COMPUTER_USE_DAEMON_FILE
   || path.join(os.homedir(), ".computer-use-mcp", "daemon.json");
@@ -138,7 +141,7 @@ server.listen(0, "127.0.0.1", () => {
   const dir = path.dirname(STATE_FILE);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const tmpFile = `${STATE_FILE}.${process.pid}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify({ pid: process.pid, port, token }) + "\n", { mode: 0o600 });
+  fs.writeFileSync(tmpFile, JSON.stringify({ pid: process.pid, port, token, version: pkg.version }) + "\n", { mode: 0o600 });
   fs.renameSync(tmpFile, STATE_FILE);
   touchIdle();
 });

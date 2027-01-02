@@ -4,7 +4,8 @@ import sharp from "sharp";
 import { Indicator, notify, askUserToResume } from "./indicator.mjs";
 import { t, formatAction } from "./i18n.mjs";
 import { parseCombo } from "./keys.mjs";
-import { getUiTree, closeUiTreeWorker } from "./ui-tree.mjs";
+import { getUiTree, listWindows, formatWindows, focusWindow, closeUiTreeWorker } from "./ui-tree.mjs";
+import { runBrowserAction, validateHttpUrl } from "./cdp.mjs";
 
 const { mouse, keyboard, screen, clipboard, Button, Point, straightTo, ColorMode } = nut;
 const log = (...a) => console.error("[computer-use]", ...a);
@@ -332,13 +333,17 @@ const batchRunners = {
 };
 
 export const handlers = {
-  ui_tree: async ({ filter = "", max_nodes = 80, include_text = false } = {}) => {
+  ui_tree: async ({ filter = "", max_nodes = 80, include_text = false, scope = "all" } = {}) => {
     try {
       assertNotStopped();
       if (typeof filter !== "string" || filter.length > 100) throw new Error("filter must be a string <= 100 chars.");
+      if (scope !== "all" && scope !== "page") throw new Error('scope must be "all" or "page".');
       intInRange(max_nodes, 1, 150, "max_nodes");
       const g = await geometry();
-      const text = await getUiTree({ sw: g.sw, sh: g.sh, screenW: g.w, screenH: g.h, filter, maxNodes: max_nodes, includeText: Boolean(include_text) });
+      const text = await getUiTree({
+        sw: g.sw, sh: g.sh, screenW: g.w, screenH: g.h,
+        filter, maxNodes: max_nodes, includeText: Boolean(include_text), scope,
+      });
       return { content: [{ type: "text", text }] };
     } catch (e) {
       if (!(e instanceof StoppedError)) log(e.stack || e.message);
@@ -346,17 +351,101 @@ export const handlers = {
     }
   },
 
-  batch: async ({ actions, screenshot = true, region = null } = {}) => {
+  windows: async ({ action = "list", title = "", screenshot = false } = {}) => {
+    try {
+      assertNotStopped();
+      if (action === "list") {
+        const res = await listWindows();
+        if (!res.ok) return { isError: true, content: [{ type: "text", text: res.error || "Failed to list windows." }] };
+        return { content: [{ type: "text", text: formatWindows(res) }] };
+      }
+      if (action === "focus") {
+        if (typeof title !== "string" || !title.trim() || title.length > 200) {
+          throw new Error("windows focus requires a non-empty title (1..200 chars).");
+        }
+        await beginAction();
+        indicator.logAction(`Focus: ${title.trim().slice(0, 32)}`);
+        const res = await focusWindow(title.trim());
+        if (!res.ok) return { isError: true, content: [{ type: "text", text: res.error || `Could not focus "${title}".` }] };
+        const content = [{
+          type: "text",
+          text: `Focused: "${res.title}"${res.app ? ` [${res.app}]` : ""}${res.focused === false ? " (requested; verify foreground)" : ""}`,
+        }];
+        if (screenshot === true) {
+          await sleep(150);
+          const shot = await captureScreen({ skipIfUnchanged: false });
+          if (shot.image) content.push(shot.image);
+          content.push({ type: "text", text: shot.note });
+        }
+        return { content };
+      }
+      throw new Error(`Invalid windows action: ${action}. Use "list" or "focus".`);
+    } catch (e) {
+      if (!(e instanceof StoppedError)) log(e.stack || e.message);
+      return { isError: true, content: [{ type: "text", text: e.message }] };
+    }
+  },
+
+  browser: async ({ action = "tabs", tab, url, filter = "", max_nodes = 60, cdp_url } = {}) => {
+    try {
+      assertNotStopped();
+      const validActions = new Set(["tabs", "switch", "navigate", "new_tab", "dom"]);
+      if (typeof action !== "string" || !validActions.has(action)) {
+        throw new Error(`Invalid browser action: ${action}. Use tabs, switch, navigate, new_tab, or dom.`);
+      }
+      if (typeof filter !== "string" || filter.length > 100) throw new Error("filter must be a string <= 100 chars.");
+      intInRange(max_nodes, 1, 150, "max_nodes");
+      if (tab !== undefined && tab !== null) {
+        if (typeof tab !== "number" && typeof tab !== "string") throw new Error("tab must be an index or string.");
+        if (typeof tab === "string" && tab.length > 200) throw new Error("tab must be <= 200 chars.");
+      }
+      if (action === "switch" && (tab === undefined || tab === null || String(tab).trim() === "")) {
+        throw new Error("browser switch requires tab (index or title/URL substring).");
+      }
+      if (action === "navigate" || action === "new_tab") {
+        validateHttpUrl(url);
+      }
+      const mutating = action === "switch" || action === "navigate" || action === "new_tab";
+      if (mutating) {
+        await beginAction();
+        indicator.logAction(`Browser: ${action}`);
+      }
+      const text = await runBrowserAction({ action, tab, url, filter, max_nodes, cdp_url });
+      return { content: [{ type: "text", text }] };
+    } catch (e) {
+      if (!(e instanceof StoppedError)) log(e.stack || e.message);
+      return { isError: true, content: [{ type: "text", text: e.message }] };
+    }
+  },
+
+  batch: async ({ actions, window: targetWindow, screenshot = true, region = null } = {}) => {
     try {
       if (!Array.isArray(actions) || actions.length < 1 || actions.length > 20) {
         throw new Error("batch requires an array of 1..20 actions.");
       }
-      const done = [];
+      // Validate step types before focusing targetWindow so malformed calls never steal focus.
       for (const step of actions) {
         const type = step?.type;
         if (typeof type !== "string" || !Object.hasOwn(batchRunners, type)) {
           throw new Error(`Unknown batch action type: ${type}`);
         }
+      }
+      const done = [];
+      if (targetWindow !== undefined && targetWindow !== null && targetWindow !== "") {
+        if (typeof targetWindow !== "string" || !targetWindow.trim() || targetWindow.length > 200) {
+          throw new Error("window must be a non-empty string (<= 200 chars).");
+        }
+        await beginAction();
+        indicator.logAction(`Focus: ${targetWindow.trim().slice(0, 32)}`);
+        const focused = await focusWindow(targetWindow.trim());
+        if (!focused.ok) throw new Error(focused.error || `Could not focus window "${targetWindow}".`);
+        if (focused.focused === false) {
+          throw new Error(`Window "${focused.title}" did not come to foreground; aborting batch to avoid clicking wrong window.`);
+        }
+        done.push(`focus "${focused.title}"`);
+      }
+      for (const step of actions) {
+        const type = step.type;
         const runner = batchRunners[type];
         await beginAction();
         indicator.logAction(formatAction(type, step));

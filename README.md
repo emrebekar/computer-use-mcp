@@ -198,12 +198,14 @@ When installed via `npx` or `npm`, dependencies are resolved directly from npm's
 | :--- | :--- | :--- | :--- |
 | **Windows 10/11** | Works out of the box | Built-in PowerShell + WinForms (frame, banner, tray icon) | Built-in WinForms dialog |
 | **macOS** | Grant **Screen Recording** and **Accessibility** in *System Settings → Privacy & Security* | Built-in Cocoa via `osascript` | Built-in `osascript` dialog |
-| **Linux (X11)** | X11 session required (Wayland blocks global capture/input); optional `xclip`/`xsel` for paste | GTK3 + Cairo (`python3-gi` + `gir1.2-gtk-3.0`, per-pixel alpha) or `python3-tk` (`libXext` click-through) + AT-SPI2 `ui_tree` (`gir1.2-atspi-2.0`) | `zenity` or `kdialog` |
+| **Linux (X11)** | X11 session required (Wayland blocks global capture/input); optional `xclip`/`xsel` for paste, `wmctrl`/`xdotool` for `windows`/`focus` | GTK3 + Cairo (`python3-gi` + `gir1.2-gtk-3.0`, per-pixel alpha) or `python3-tk` (`libXext` click-through) + AT-SPI2 `ui_tree` (`gir1.2-atspi-2.0`) | `zenity` or `kdialog` |
 
 ## MCP Tools
 
-- `ui_tree` — Fast, low-token interactive control list of the active window with exact `(x, y)` coordinates (Windows UIA, macOS AX, Linux AT-SPI2).
-- `batch` — Execute up to 20 GUI steps (`click`, `type_text`, `press_keys`, etc.) in a single turn with one final screenshot.
+- `windows` — List visible desktop windows or focus/restore a target window by title or app name.
+- `ui_tree` — Fast, low-token interactive control list of the active window with exact `(x, y)` coordinates (Windows UIA, macOS AX, Linux AT-SPI2); pierces browser `Document`/`AXWebArea` nodes (`scope: "page"` skips toolbar/bookmark noise).
+- `browser` — Optional zero-dependency Chrome DevTools Protocol (CDP) bridge (`tabs`, `switch`, `new_tab`, `navigate`, Shadow-DOM-piercing `dom`) for Chrome/Edge with `--remote-debugging-port` (`navigate`/`dom` require Node.js 22+).
+- `batch` — Execute up to 20 GUI steps (`click`, `type_text`, `press_keys`, etc.) in a single turn with optional `window` focus lock and one final screenshot.
 - `screen_info` — Platform, logical screen size, screenshot coordinate space, and session state.
 - `screenshot` — Capture primary display (or optional `region` crop) as JPEG with cursor coordinates.
 - `click` — Single/double/triple click (`left`, `right`, `middle`) with optional modifiers.
@@ -229,6 +231,7 @@ When installed via `npx` or `npm`, dependencies are resolved directly from npm's
 | `COMPUTER_USE_IDLE_SECONDS` | `120` | Auto-hide indicator after this many idle seconds. |
 | `COMPUTER_USE_DAEMON_IDLE_SECONDS` | `180` | Auto-exit background CLI daemon after this many idle seconds. |
 | `COMPUTER_USE_DAEMON_FILE` | `~/.computer-use-mcp/daemon.json` | Override path of the CLI daemon state file (`0600`). |
+| `COMPUTER_USE_CDP_URL` | `http://127.0.0.1:9222` | Localhost Chrome/Edge DevTools endpoint for the `browser` tool. |
 
 ## Known Limitations
 

@@ -23,7 +23,7 @@ test("MCP server starts, lists tools, and answers screen_info without starting a
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
     for (const expected of [
-      "ui_tree", "batch", "screenshot", "click", "move_mouse", "drag", "scroll",
+      "ui_tree", "windows", "browser", "batch", "screenshot", "click", "move_mouse", "drag", "scroll",
       "type_text", "press_keys", "cursor_position", "wait",
       "end_session", "request_resume", "screen_info",
     ]) {

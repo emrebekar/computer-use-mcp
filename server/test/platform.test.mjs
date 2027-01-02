@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { formatUiTree } from "../src/ui-tree.mjs";
+import { formatUiTree, formatWindows } from "../src/ui-tree.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const serverDir = path.join(here, "..");
@@ -89,10 +89,12 @@ test("Windows scripts (windows.ps1, ui-tree.ps1) pass PowerShell parser check an
     assert.equal(check.status, 0, `${file} PowerShell parse error: ${check.stderr}`);
   }
 
-  // Exercise ui-tree.ps1 live over stdin/stdout (normal + filter + invalid JSON + EOF).
+  // Exercise ui-tree.ps1 live over stdin/stdout (normal + page scope + list_windows + focus missing + invalid JSON).
   const input = [
-    JSON.stringify({ sw: 910, sh: 512, filter: "", maxNodes: 15, includeText: false }),
-    JSON.stringify({ sw: 910, sh: 512, filter: "zzzz_nonexistent_label", maxNodes: 10, includeText: false }),
+    JSON.stringify({ sw: 910, sh: 512, filter: "", maxNodes: 15, includeText: false, scope: "all" }),
+    JSON.stringify({ sw: 910, sh: 512, filter: "zzzz_nonexistent_label", maxNodes: 10, includeText: false, scope: "page" }),
+    JSON.stringify({ cmd: "list_windows" }),
+    JSON.stringify({ cmd: "focus_window", title: "zzzz_nonexistent_window_title_12345" }),
     "{invalid",
   ].join("\n") + "\n";
   const r = spawnSync("powershell.exe", [
@@ -101,20 +103,30 @@ test("Windows scripts (windows.ps1, ui-tree.ps1) pass PowerShell parser check an
   ], { input, encoding: "utf8", timeout: 30000 });
   assert.equal(r.status, 0, `ui-tree.ps1 exited ${r.status}: ${r.stderr}`);
   const out = r.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));
-  assert.equal(out.length, 3);
+  assert.equal(out.length, 5);
   assert.equal(out[0].ok, true);
   assert.ok(Array.isArray(out[0].items));
   assert.equal(out[1].ok, true);
   assert.equal(out[1].items.length, 0);
-  assert.equal(out[2].ok, false);
+  assert.equal(out[2].ok, true);
+  assert.ok(Array.isArray(out[2].windows));
+  assert.equal(out[3].ok, false);
+  assert.match(out[3].error, /No visible window/);
+  assert.equal(out[4].ok, false);
 });
 
-test("formatUiTree handles ok, empty, truncated, and error responses cleanly", () => {
+test("formatUiTree and formatWindows handle ok, page scope, empty, truncated, and error responses cleanly", () => {
   assert.match(formatUiTree({ ok: false, error: "denied" }, 910, 512), /unavailable: denied/i);
   assert.match(formatUiTree({ ok: true, window: "Editor", items: [], truncated: false }, 910, 512), /No matching accessible controls/);
-  const full = formatUiTree({ ok: true, window: "App", items: ['[Button] "OK" (10, 20)'], truncated: true }, 910, 512);
-  assert.match(full, /Window: App \(coords: 910x512, 1 items, truncated/);
+  const full = formatUiTree({ ok: true, window: "App", scope: "page", items: ['[Button] "OK" (10, 20)'], truncated: true }, 910, 512);
+  assert.match(full, /Window: App \(coords: 910x512, page, 1 items, truncated/);
   assert.match(full, /\[Button\] "OK" \(10, 20\)/);
+
+  assert.match(formatWindows({ ok: false, error: "missing wmctrl" }), /unavailable: missing wmctrl/);
+  assert.match(formatWindows({ ok: true, windows: [] }), /No visible windows/);
+  const wOut = formatWindows({ ok: true, windows: [{ title: "Reddit - Chrome", app: "chrome", active: true, minimized: false }] });
+  assert.match(wOut, /Windows \(1\):/);
+  assert.match(wOut, /\[chrome\] "Reddit - Chrome" \(active\)/);
 });
 
 test("batch validates malformed steps cleanly without crashing the server", async () => {

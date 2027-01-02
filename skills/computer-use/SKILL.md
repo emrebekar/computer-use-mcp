@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: See and control the user's desktop screen (UI tree inspection, batched actions, screenshots, mouse, keyboard, scrolling) across Windows, macOS, and Linux (X11) with a live on-screen indicator and Stop button. Use when the user asks you to interact with native desktop apps or UI elements outside the browser.
+description: See and control the user's desktop screen and open browsers (window focus, browser-aware UI tree, optional CDP bridge, batched actions, screenshots, mouse, keyboard, scrolling) across Windows, macOS, and Linux (X11) with a live on-screen indicator and Stop button.
 ---
 
 # Computer Use
@@ -9,18 +9,21 @@ Controls the user's primary display through the `computer-use` MCP server. While
 
 ## Fast & Low-Token Workflow
 
-1. **Inspect with `ui_tree` first:** Call `ui_tree` (with optional `filter`) to get exact `(x, y)` coordinates of buttons, tabs, menus, and inputs in ~250 text tokens — zero vision tokens and zero pixel-guessing. Fall back to `screenshot` only for visual/canvas UIs or when `ui_tree` does not list the control.
-2. **Batch predictable sequences:** Use `batch` to run multi-step chains (`click` -> `type_text` -> `press_keys`) in **one** MCP turn with a single final screenshot instead of separate round trips.
-3. **Zoom with `region` when verifying small UI:** Pass `region: { x, y, width, height }` to `screenshot` or `batch` for native-sharp cropped views at a fraction of the token cost. Always pass full-screen screenshot coordinates to click/drag tools.
-4. **Use screenshot coordinates:** Every `x, y` argument uses the coordinate space reported by `screen_info` / `ui_tree` / `screenshot` (default capped at `1024x512`), NOT raw physical monitor pixels. Post-action screenshots are automatically skipped when the screen did not visually change.
-5. **End cleanly:** Call `end_session` as soon as the task no longer needs the screen so the overlay disappears immediately. (Auto-ends after 120 seconds of inactivity.)
+1. **Focus the right window first:** Call `windows` (`action: "list"` / `"focus"`) or pass `window: "Chrome"` to `batch` so clicks/typing never land on the wrong app.
+2. **Inspect with `ui_tree` first:** Call `ui_tree` (with optional `filter`; use `scope: "page"` in browsers/Electron to skip toolbar noise and read web page controls directly) to get exact `(x, y)` coordinates in ~250 text tokens. If Chrome/Edge runs with `--remote-debugging-port`, `browser` (`tabs`, `switch`, `navigate`, `new_tab`, `dom`) pierces Shadow DOM with zero screenshots.
+3. **Batch predictable sequences:** Use `batch` to run multi-step chains (`click` -> `type_text` -> `press_keys`) in **one** MCP turn with optional `window` focus lock and a single final screenshot.
+4. **Zoom with `region` when verifying small UI:** Pass `region: { x, y, width, height }` to `screenshot` or `batch` for native-sharp cropped views at a fraction of the token cost. Always pass full-screen screenshot coordinates to click/drag tools.
+5. **Use screenshot coordinates:** Every `x, y` argument uses the coordinate space reported by `screen_info` / `ui_tree` / `screenshot` (default capped at `1024x512`), NOT raw physical monitor pixels. Post-action screenshots are automatically skipped when the screen did not visually change.
+6. **End cleanly:** Call `end_session` as soon as the task no longer needs the screen so the overlay disappears immediately. (Auto-ends after 120 seconds of inactivity.)
 
 ## Tool Reference
 
 | Tool | Purpose |
 | :--- | :--- |
-| `ui_tree` | Fast, low-token list of interactive controls in the active window with exact `(x, y)` coords (Windows UIA, macOS AX, Linux AT-SPI2). |
-| `batch` | Execute up to 20 GUI steps (`click`, `move_mouse`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`) in one turn with one final screenshot. |
+| `windows` | List visible desktop windows (`action: "list"`) or focus/restore a window by title/app (`action: "focus"`). |
+| `ui_tree` | Fast, low-token list of interactive controls in the active window with exact `(x, y)` coords. Use `scope: "page"` for browser/Electron web content only. |
+| `browser` | Optional zero-dependency CDP bridge (`tabs`, `switch`, `navigate`, `new_tab`, `dom`) when Chrome/Edge exposes `--remote-debugging-port`. |
+| `batch` | Execute up to 20 GUI steps (`click`, `move_mouse`, `drag`, `scroll`, `type_text`, `press_keys`, `wait`) in one turn with optional `window` focus lock and one final screenshot. |
 | `screen_info` | Check OS, screen size, coordinate space, and session state without showing the banner. |
 | `screenshot` | Capture primary screen (or optional `region` crop) as JPEG with cursor coordinates. |
 | `click` | Single, double, or triple click (`left`, `right`, `middle`) with optional modifiers (`ctrl`, `shift`, `cmd+shift`). |
@@ -40,8 +43,11 @@ When MCP tools are not configured (e.g. Claude Code, Codex CLI, shell agents, or
 
 ```bash
 computer-use screen-info
-computer-use ui-tree --filter "Save"
-computer-use batch '[{"type":"click","x":420,"y":260},{"type":"type_text","text":"hello"},{"type":"press_keys","keys":"enter"}]'
+computer-use windows
+computer-use focus "Chrome"
+computer-use ui-tree --scope page --filter "Submit"
+computer-use browser tabs
+computer-use batch '[{"type":"click","x":420,"y":260},{"type":"type_text","text":"hello"},{"type":"press_keys","keys":"enter"}]' --window "Chrome"
 computer-use screenshot out.jpg --region 100,80,400,300
 computer-use end
 computer-use resume "Continuing requested task"
@@ -61,4 +67,5 @@ When stopped, all GUI tools return an error. Do **not** retry. Inform the user a
 
 - **Windows:** Works out of the box (including warm UI Automation `ui_tree` and per-pixel alpha cursor glow, click ripples, and glass HUD).
 - **macOS:** Requires **Screen Recording** and **Accessibility** permissions for the host app in *System Settings > Privacy & Security*.
-- **Linux:** Supports **X11** sessions (Wayland restricts global screenshots and synthetic input). Uses GTK3 + Cairo (`python3-gi`) for per-pixel alpha cursor glow, click ripples, and glass HUD with click-through Tkinter fallback, plus warm AT-SPI2 (`gir1.2-atspi-2.0` / `python3-pyatspi`) for `ui_tree`. Resume dialog uses `zenity` or `kdialog`.
+- **Linux:** Supports **X11** sessions (Wayland restricts global screenshots and synthetic input). Uses GTK3 + Cairo (`python3-gi`) for per-pixel alpha cursor glow, click ripples, and glass HUD with click-through Tkinter fallback, warm AT-SPI2 (`gir1.2-atspi-2.0` / `python3-pyatspi`) for `ui_tree`, and `wmctrl`/`xdotool` for `windows`/`focus`. Resume dialog uses `zenity` or `kdialog`.
+- **Browser CDP (`browser` tool):** Connects to localhost Chrome/Edge with `--remote-debugging-port=9222` (or `COMPUTER_USE_CDP_URL`); `navigate` and `dom` require Node.js 22+. `browser dom` returns viewport CSS coordinates — use `ui_tree` (`scope: "page"`) for OS click coordinates.

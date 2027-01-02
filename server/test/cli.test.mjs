@@ -55,9 +55,10 @@ test("CLI --help, --version, flag parsing, and region validation", () => {
   assert.equal(v.status, 0, v.stderr);
   assert.match(v.stdout.trim(), /^\d+\.\d+\.\d+/);
 
-  // Flag parser rejects unknown flags and missing flag values.
+  // Flag parser rejects unknown flags, missing values, and empty =values.
   assert.throws(() => parseFlags(["click", "10", "20", "--noshot"]), /Unknown flag/);
   assert.throws(() => parseFlags(["click", "10", "20", "--clicks"]), /requires a value/);
+  assert.throws(() => parseFlags(["ui-tree", "--scope="]), /non-empty value/);
   assert.throws(() => parseFlags(["--json=1"]), /does not take a value/);
 
   // '--' passes flag-like text positionally.
@@ -121,10 +122,25 @@ test("CLI auto-starts authenticated loopback daemon, enforces security/validatio
     assert.equal(stdinBatch.status, 1);
     assert.match(stdinBatch.stdout, /Unknown batch action type/);
 
-    // Warm ui-tree over CLI.
-    const tree = runCli(["ui-tree", "--max", "15"], env);
+    // Warm ui-tree (page scope) and windows list over CLI.
+    const tree = runCli(["ui-tree", "--scope", "page", "--max", "15"], env);
     assert.equal(tree.status, 0, tree.stderr);
     assert.match(tree.stdout, /Window:|UI tree/);
+
+    const badScope = runCli(["ui-tree", "--scope", "bogus", "--json"], env);
+    assert.equal(badScope.status, 1);
+    assert.match(JSON.parse(badScope.stdout).content[0].text, /"all" or "page"/);
+
+    const wins = runCli(["windows"], env);
+    if (process.platform === "win32" || process.platform === "darwin") {
+      assert.equal(wins.status, 0, wins.stderr);
+      assert.match(wins.stdout, /Windows \(|No visible windows/);
+    }
+
+    // browser switch without tab fails cleanly before opening overlay.
+    const badSwitch = runCli(["browser", "switch", "--json"], env);
+    assert.equal(badSwitch.status, 1);
+    assert.match(badSwitch.stdout, /requires tab/);
 
     // Invalid command exits non-zero cleanly without stack trace.
     const bad = runCli(["nonexistent-cmd"], env);

@@ -1,6 +1,6 @@
 {
   "name": "@emrebekar/computer-use-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Fast, low-token cross-platform Computer Use MCP server (UI tree + batch + native Sharp) with colored cursor, expanding click ripples, glass HUD, 16 OS languages, and instant Stop.",
   "type": "module",
   "main": "src/index.mjs",
